@@ -1,6 +1,6 @@
 require "test_helper"
 
-# 微信登录资料同步回归：每次登录刷新昵称/头像，但无效值不得拖垮整条更新
+# 微信登录资料同步回归：头像每次刷新、昵称仅占位值回写，无效值不得拖垮整条更新
 class Users::WechatProfileSyncTest < ActionDispatch::IntegrationTest
   setup do
     OmniAuth.config.test_mode = true
@@ -10,6 +10,7 @@ class Users::WechatProfileSyncTest < ActionDispatch::IntegrationTest
   teardown do
     OmniAuth.config.test_mode = false
     OmniAuth.config.mock_auth[:wechat] = nil
+    OmniAuth.config.mock_auth[:wechat_mobile] = nil
   end
 
   test "老用户微信登录同步头像，但保留用户自设昵称" do
@@ -71,6 +72,20 @@ class Users::WechatProfileSyncTest < ActionDispatch::IntegrationTest
     assert_equal "sync_union_4", @user.reload.weixin_unionid
   end
 
+  test "手机端公众号回调同步 weixin_app_openid 与资料" do
+    @user.update!(weixin_unionid: "sync_union_app", nickname: "微信用户")
+    mock_wechat(provider: :wechat_mobile, union_id: "sync_union_app", openid: "sync_openid_app",
+                nickname: "手机端昵称", image: "https://thirdwx.qlogo.cn/mmopen/app/132")
+
+    get user_wechat_mobile_omniauth_callback_path
+
+    @user.reload
+    assert_equal "sync_openid_app", @user.weixin_app_openid
+    assert_nil @user.weixin_web_openid
+    assert_equal "手机端昵称", @user.nickname
+    assert_equal "https://thirdwx.qlogo.cn/mmopen/app/132", @user.avatar
+  end
+
   test "无凭据新用户用兜底昵称建号" do
     mock_wechat(union_id: "sync_union_5", openid: "sync_openid_5", nickname: "春", image: nil)
 
@@ -82,9 +97,9 @@ class Users::WechatProfileSyncTest < ActionDispatch::IntegrationTest
 
   private
 
-  def mock_wechat(union_id:, openid:, nickname:, image:)
-    OmniAuth.config.mock_auth[:wechat] = OmniAuth::AuthHash.new(
-      provider: "wechat",
+  def mock_wechat(union_id:, openid:, nickname:, image:, provider: :wechat)
+    OmniAuth.config.mock_auth[provider] = OmniAuth::AuthHash.new(
+      provider: provider.to_s,
       uid: openid,
       info: { nickname: nickname, image: image },
       extra: { raw_info: { "unionid" => union_id } }

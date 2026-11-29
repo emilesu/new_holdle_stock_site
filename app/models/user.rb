@@ -33,7 +33,9 @@ class User < ApplicationRecord
 
   # 第三方登录建号时接口没返回昵称的占位昵称。
   # 微信登录只在昵称为空或仍是占位值时才回写微信昵称（策略 A），避免覆盖用户自设昵称
-  PLACEHOLDER_NICKNAMES = %w[微信用户 Google用户].freeze
+  WECHAT_PLACEHOLDER_NICKNAME = "微信用户"
+  GOOGLE_PLACEHOLDER_NICKNAME = "Google用户"
+  PLACEHOLDER_NICKNAMES = [WECHAT_PLACEHOLDER_NICKNAME, GOOGLE_PLACEHOLDER_NICKNAME].freeze
 
   def nickname_placeholder?
     nickname.blank? || PLACEHOLDER_NICKNAMES.include?(nickname)

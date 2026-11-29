@@ -47,10 +47,11 @@ class Users::OmniauthCallbacksController < Devise::OmniauthCallbacksController
           other.update(openid_field => nil)
           Rails.logger.info "[OmniAuth WeChat] released #{openid_field}=#{open_id} from user #{other.id} to user #{user.id}"
         end
-        updates = { openid_field => open_id }
-        updates[:nickname] = wx_nickname if wx_nickname.present? && user.nickname_placeholder?
-        updates[:avatar] = wx_avatar if wx_avatar.present?
-        sync_wechat_profile(user, updates)
+        credentials = { openid_field => open_id }
+        profile = {}
+        profile[:nickname] = wx_nickname if wx_nickname.present? && user.nickname_placeholder?
+        profile[:avatar] = wx_avatar if wx_avatar.present?
+        sync_wechat_profile(user, credentials: credentials, profile: profile, open_id: open_id, platform: platform)
         sign_in user
         redirect_after_wechat_auth("微信登录成功")
         return
@@ -69,11 +70,12 @@ class Users::OmniauthCallbacksController < Devise::OmniauthCallbacksController
           Rails.logger.info "[OmniAuth WeChat] released unionid=#{union_id} from user #{other.id} to user #{user.id}"
         end
       end
-      updates = {}
-      updates[:weixin_unionid] = union_id if union_id.present?
-      updates[:nickname] = wx_nickname if wx_nickname.present? && user.nickname_placeholder?
-      updates[:avatar] = wx_avatar if wx_avatar.present?
-      sync_wechat_profile(user, updates)
+      credentials = {}
+      credentials[:weixin_unionid] = union_id if union_id.present?
+      profile = {}
+      profile[:nickname] = wx_nickname if wx_nickname.present? && user.nickname_placeholder?
+      profile[:avatar] = wx_avatar if wx_avatar.present?
+      sync_wechat_profile(user, credentials: credentials, profile: profile, open_id: open_id, platform: platform)
       sign_in user
       redirect_after_wechat_auth("微信登录成功，已同步账号信息")
       return
@@ -98,7 +100,7 @@ class Users::OmniauthCallbacksController < Devise::OmniauthCallbacksController
     create_attrs = {
       email: temp_email,
       password: random_pw,
-      nickname: wx_nickname.to_s.length >= 2 ? wx_nickname : "微信用户",
+      nickname: wx_nickname.to_s.length >= 2 ? wx_nickname : User::WECHAT_PLACEHOLDER_NICKNAME,
       role: "user",
       avatar: wx_avatar,
       confirmed_at: Time.current, # 第三方登录已验证身份，无需邮箱确认（PR-6）
@@ -197,14 +199,20 @@ class Users::OmniauthCallbacksController < Devise::OmniauthCallbacksController
     raw.to_s.strip.presence&.sub(/\Ahttp:\/\//i, "https://")
   end
 
-  # 资料回写在独立事务里失败时只记日志，绝不阻断登录：
-  # 丢凭据/丢头像比少同步一次昵称严重得多，下次登录会再次尝试
-  def sync_wechat_profile(user, attrs)
+  # 凭据（openid/unionid）与展示资料（昵称/头像）分两次写入：凭据优先落库，
+  # 资料同步失败绝不连累凭据，否则下次登录可能匹配不到账号
+  def sync_wechat_profile(user, credentials:, profile:, open_id:, platform:)
+    write_wechat_attrs(user, credentials, open_id: open_id, platform: platform)
+    write_wechat_attrs(user, profile, open_id: open_id, platform: platform)
+  end
+
+  # 回写失败只记日志、不阻断登录：丢凭据比少同步一次资料严重得多，下次登录会重试
+  def write_wechat_attrs(user, attrs, open_id:, platform:)
     return if attrs.empty?
 
     user.update!(attrs)
   rescue ActiveRecord::RecordInvalid, ActiveRecord::StatementInvalid => e
-    Rails.logger.error "[OmniAuth WeChat] profile sync failed user=#{user.id} fields=#{attrs.keys.join(',')} error=#{e.message}"
+    Rails.logger.error "[OmniAuth WeChat] sync failed user=#{user.id} platform=#{platform} open_id=#{open_id} fields=#{attrs.keys.join(',')} error=#{e.message}"
   end
 
   public
@@ -252,7 +260,7 @@ class Users::OmniauthCallbacksController < Devise::OmniauthCallbacksController
       user = User.create(
         email: email,
         password: Devise.friendly_token(20),
-        nickname: g_name.presence || "Google用户",
+        nickname: g_name.presence || User::GOOGLE_PLACEHOLDER_NICKNAME,
         role: "user",
         avatar: g_avatar,
         confirmed_at: Time.current # Google 已验证邮箱所有权，免确认（PR-6）
