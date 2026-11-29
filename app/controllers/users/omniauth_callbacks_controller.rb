@@ -30,8 +30,8 @@ class Users::OmniauthCallbacksController < Devise::OmniauthCallbacksController
 
     open_id = auth.uid
     union_id = auth.extra.raw_info["unionid"]
-    wx_nickname = auth.info.nickname&.truncate(20)
-    wx_avatar = auth.info.image
+    wx_nickname = normalized_wechat_nickname(auth.info.nickname)
+    wx_avatar = normalized_wechat_avatar(auth.info.image)
 
     openid_field = (platform == :app) ? :weixin_app_openid : :weixin_web_openid
 
@@ -47,8 +47,10 @@ class Users::OmniauthCallbacksController < Devise::OmniauthCallbacksController
           other.update(openid_field => nil)
           Rails.logger.info "[OmniAuth WeChat] released #{openid_field}=#{open_id} from user #{other.id} to user #{user.id}"
         end
-        updates = { nickname: wx_nickname, avatar: wx_avatar, openid_field => open_id }
-        user.update(updates)
+        updates = { openid_field => open_id }
+        updates[:nickname] = wx_nickname if wx_nickname.present?
+        updates[:avatar] = wx_avatar if wx_avatar.present?
+        sync_wechat_profile(user, updates)
         sign_in user
         redirect_after_wechat_auth("微信登录成功")
         return
@@ -67,11 +69,11 @@ class Users::OmniauthCallbacksController < Devise::OmniauthCallbacksController
           Rails.logger.info "[OmniAuth WeChat] released unionid=#{union_id} from user #{other.id} to user #{user.id}"
         end
       end
-      user.update(
-        weixin_unionid: union_id,
-        nickname: wx_nickname,
-        avatar: wx_avatar
-      )
+      updates = {}
+      updates[:weixin_unionid] = union_id if union_id.present?
+      updates[:nickname] = wx_nickname if wx_nickname.present?
+      updates[:avatar] = wx_avatar if wx_avatar.present?
+      sync_wechat_profile(user, updates)
       sign_in user
       redirect_after_wechat_auth("微信登录成功，已同步账号信息")
       return
@@ -179,6 +181,30 @@ class Users::OmniauthCallbacksController < Devise::OmniauthCallbacksController
       me.update!(attrs)
       redirect_to users_profile_path, notice: "微信绑定成功"
     end
+  end
+
+  # 微信昵称回写前的规范化：空值/单字昵称一律返回 nil（=保留站点现有昵称）。
+  # 旧实现直接回写，遇到「春」这类单字昵称会触发 User#nickname 的 2..20 长度校验，
+  # 整条 update 静默失败，连带头像和 openid 一起不落库（线上资料长期不同步的根因）。
+  def normalized_wechat_nickname(raw)
+    nickname = raw.to_s.strip.truncate(20)
+    nickname.length >= 2 ? nickname : nil
+  end
+
+  # 旧站/旧接口留下的头像可能是 http://，全站 HTTPS 下属于混合内容，浏览器会拦截；
+  # 微信头像 CDN（thirdwx.qlogo.cn / wx.qlogo.cn）支持 https，直接升级协议即可
+  def normalized_wechat_avatar(raw)
+    raw.to_s.strip.presence&.sub(/\Ahttp:\/\//i, "https://")
+  end
+
+  # 资料回写在独立事务里失败时只记日志，绝不阻断登录：
+  # 丢凭据/丢头像比少同步一次昵称严重得多，下次登录会再次尝试
+  def sync_wechat_profile(user, attrs)
+    return if attrs.empty?
+
+    user.update!(attrs)
+  rescue ActiveRecord::RecordInvalid, ActiveRecord::StatementInvalid => e
+    Rails.logger.error "[OmniAuth WeChat] profile sync failed user=#{user.id} fields=#{attrs.keys.join(',')} error=#{e.message}"
   end
 
   public
