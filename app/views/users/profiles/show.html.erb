@@ -32,6 +32,13 @@
         <% end %>
       </div>
 
+      <%# 老账号自助归并：会员/学员豁免引导后，壳账号仍可在个人中心自助合并 %>
+      <% if current_user.claim_eligible? %>
+        <div class="px-6 sm:px-8 py-5 border-b border-line">
+          <%= render "users/claims/form" %>
+        </div>
+      <% end %>
+
       <%# 信息区域 %>
       <div class="p-6 sm:p-8 space-y-5">
 

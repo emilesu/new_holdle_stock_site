@@ -139,6 +139,20 @@ class OnboardingsControllerTest < ActionDispatch::IntegrationTest
     assert_response :success
   end
 
+  test "会员豁免引导后落库 onboarded_at，会员到期后不再被守卫拦截" do
+    user = create_new_user("member_persist@test.com")
+    user.update_columns(role: "member", member_expire_at: 1.year.from_now)
+    sign_in user
+
+    get root_path
+    assert_response :success
+    assert user.reload.onboarded_at.present?, "豁免引导时应持久化 onboarded_at"
+
+    user.update_columns(member_expire_at: 1.day.ago)
+    get root_path
+    assert_response :success, "会员到期后不应重新被引导守卫拦截"
+  end
+
   test "未完成引导的课程学员访问首页不被守卫拦截" do
     user = create_new_user("student_no_onboard@test.com")
     user.update_columns(role: "student")

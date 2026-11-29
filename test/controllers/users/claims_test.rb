@@ -72,4 +72,17 @@ class Users::ClaimsTest < ActionDispatch::IntegrationTest
     assert_response :success
     assert_select "form[action=?]", users_claim_path, count: 0
   end
+
+  test "已完成引导的壳账号在个人中心仍能看到归并入口" do
+    @shell.update_column(:onboarded_at, Time.current)
+    get users_profile_path
+    assert_response :success
+    assert_select "form[action=?]", users_claim_path
+  end
+
+  test "已完成引导的壳账号归并失败后回个人中心" do
+    @shell.update_column(:onboarded_at, Time.current)
+    post users_claim_path, params: { email: @old.email, password: "wrong" }
+    assert_redirected_to users_profile_path
+  end
 end

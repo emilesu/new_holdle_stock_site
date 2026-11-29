@@ -55,6 +55,9 @@ module Admin
         # 明确提示"升级未生效"，避免管理员以为已是会员（2026-10 Zzz.io 工单根因）
         if @user.role == "member" && !@user.is_member?
           redirect_to admin_user_path(@user), alert: '用户信息已更新，但该用户会员到期时间为空或已过期，会员功能仍不可用，请设置未来的到期日期'
+        elsif @user.member_expire_at.present? && @user.member_expire_at > Time.current && !@user.is_member?
+          # 只填了未来到期时间但角色不是会员：is_member? 仍为 false，避免管理员误以为已开通
+          redirect_to admin_user_path(@user), alert: '用户信息已更新，但该用户当前不是会员角色，会员功能不会生效，请将角色设置为「会员」'
         else
           redirect_to admin_user_path(@user), notice: '用户信息更新成功'
         end

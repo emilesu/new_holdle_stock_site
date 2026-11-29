@@ -96,8 +96,13 @@ class ApplicationController < ActionController::Base
         return if current_user.is_admin?
         return if current_user.onboarded_at.present?
         # 付费用户（会员/课程学员）不强制注册引导：后台开通会员、订单升级都只改 role，
-        # 不写 onboarded_at，若不豁免会被守卫永久拉回引导页（2026-11 工单）
-        return if current_user.is_member? || current_user.is_student?
+        # 不写 onboarded_at，若不豁免会被守卫永久拉回引导页（2026-11 工单）。
+        # 首次豁免即落库，避免会员到期/降级后重新被守卫拦截；残留的一次性放行标记一并清除
+        if current_user.is_member? || current_user.is_student?
+          current_user.update_column(:onboarded_at, Time.current)
+          session.delete(:skip_onboarding_once)
+          return
+        end
         return unless request.get?
         # 带了来源页登录/注册的新用户：放行本次目的页（一次性），引导延后到下次导航
         # 标记在此处即被消费，避免跨多次导航残留；此处能走到说明用户尚未完成引导，

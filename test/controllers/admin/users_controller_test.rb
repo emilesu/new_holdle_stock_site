@@ -127,4 +127,15 @@ class Admin::UsersControllerTest < ActionDispatch::IntegrationTest
     assert_match "到期", flash[:alert].to_s
     assert_not @user.reload.is_member?, "未改 role 时不应被擅自顺延"
   end
+
+  test "后台只填未来到期时间但角色不是会员时提示会员未生效" do
+    patch admin_user_path(@user), params: {
+      user: { email: @user.email, nickname: @user.nickname, role: "user",
+              member_expire_at: 1.year.from_now.to_date.to_s }
+    }
+
+    assert_redirected_to admin_user_path(@user)
+    assert_match "不是会员角色", flash[:alert].to_s
+    assert_not @user.reload.is_member?
+  end
 end
