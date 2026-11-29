@@ -95,6 +95,9 @@ class ApplicationController < ActionController::Base
         return unless user_signed_in?
         return if current_user.is_admin?
         return if current_user.onboarded_at.present?
+        # 付费用户（会员/课程学员）不强制注册引导：后台开通会员、订单升级都只改 role，
+        # 不写 onboarded_at，若不豁免会被守卫永久拉回引导页（2026-11 工单）
+        return if current_user.is_member? || current_user.is_student?
         return unless request.get?
         # 带了来源页登录/注册的新用户：放行本次目的页（一次性），引导延后到下次导航
         # 标记在此处即被消费，避免跨多次导航残留；此处能走到说明用户尚未完成引导，
@@ -104,6 +107,9 @@ class ApplicationController < ActionController::Base
           return
         end
         return if controller_name == "onboardings"
+        # 守卫的 302 发生在 set_private_cache_headers 之前（redirect 会中止回调链），
+        # 必须单独打 no-store，避免跳转被 CDN 公共缓存后反复回放（同 2026-09-05 事故）
+        response.headers["Cache-Control"] = "private, no-store"
         redirect_to onboarding_path
     end
 end

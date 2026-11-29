@@ -131,6 +131,30 @@ class OnboardingsControllerTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "未完成引导的会员访问首页不被守卫拦截（后台开通会员不写 onboarded_at）" do
+    user = create_new_user("member_no_onboard@test.com")
+    user.update_columns(role: "member", member_expire_at: 1.year.from_now)
+    sign_in user
+    get root_path
+    assert_response :success
+  end
+
+  test "未完成引导的课程学员访问首页不被守卫拦截" do
+    user = create_new_user("student_no_onboard@test.com")
+    user.update_columns(role: "student")
+    sign_in user
+    get root_path
+    assert_response :success
+  end
+
+  test "守卫的 302 输出 private no-store，避免跳转被 CDN 缓存" do
+    user = create_new_user
+    sign_in user
+    get root_path
+    assert_redirected_to onboarding_path
+    assert_equal "private, no-store", response.headers["Cache-Control"]
+  end
+
   # ===== 邮箱注册跳转（自定义 RegistrationsController） =====
 
   test "邮箱注册成功后跳转引导页" do
