@@ -12,9 +12,22 @@ class Users::WechatProfileSyncTest < ActionDispatch::IntegrationTest
     OmniAuth.config.mock_auth[:wechat] = nil
   end
 
-  test "老用户微信登录同步最新昵称和头像" do
-    @user.update!(weixin_unionid: "sync_union_1")
+  test "老用户微信登录同步头像，但保留用户自设昵称" do
+    @user.update!(weixin_unionid: "sync_union_1", nickname: "自设昵称")
     mock_wechat(union_id: "sync_union_1", openid: "sync_openid_1",
+                nickname: "微信新昵称", image: "https://thirdwx.qlogo.cn/mmopen/new/132")
+
+    get user_wechat_omniauth_callback_path
+
+    @user.reload
+    assert_equal "自设昵称", @user.nickname
+    assert_equal "https://thirdwx.qlogo.cn/mmopen/new/132", @user.avatar
+    assert_equal "sync_openid_1", @user.weixin_web_openid
+  end
+
+  test "占位昵称用户微信登录补全最新昵称和头像" do
+    @user.update!(weixin_unionid: "sync_union_placeholder", nickname: "微信用户")
+    mock_wechat(union_id: "sync_union_placeholder", openid: "sync_openid_placeholder",
                 nickname: "微信新昵称", image: "https://thirdwx.qlogo.cn/mmopen/new/132")
 
     get user_wechat_omniauth_callback_path
@@ -22,18 +35,17 @@ class Users::WechatProfileSyncTest < ActionDispatch::IntegrationTest
     @user.reload
     assert_equal "微信新昵称", @user.nickname
     assert_equal "https://thirdwx.qlogo.cn/mmopen/new/132", @user.avatar
-    assert_equal "sync_openid_1", @user.weixin_web_openid
   end
 
   test "微信返回单字昵称时保留原昵称，头像与 openid 仍同步" do
-    @user.update!(weixin_unionid: "sync_union_2", nickname: "站内昵称", avatar: "https://example.com/old.png")
+    @user.update!(weixin_unionid: "sync_union_2", nickname: "微信用户", avatar: "https://example.com/old.png")
     mock_wechat(union_id: "sync_union_2", openid: "sync_openid_2",
                 nickname: "春", image: "http://thirdwx.qlogo.cn/mmopen/abc/132")
 
     get user_wechat_omniauth_callback_path
 
     @user.reload
-    assert_equal "站内昵称", @user.nickname
+    assert_equal "微信用户", @user.nickname
     assert_equal "https://thirdwx.qlogo.cn/mmopen/abc/132", @user.avatar
     assert_equal "sync_openid_2", @user.weixin_web_openid
   end

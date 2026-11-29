@@ -31,6 +31,14 @@ class User < ApplicationRecord
   # 自动生成的占位邮箱后缀（微信建号 / 旧站迁移 / 归档），此类邮箱收不到真实邮件
   PLACEHOLDER_EMAIL_SUFFIXES = %w[@wechat-auto.local @holdle.com @invalid.local].freeze
 
+  # 第三方登录建号时接口没返回昵称的占位昵称。
+  # 微信登录只在昵称为空或仍是占位值时才回写微信昵称（策略 A），避免覆盖用户自设昵称
+  PLACEHOLDER_NICKNAMES = %w[微信用户 Google用户].freeze
+
+  def nickname_placeholder?
+    nickname.blank? || PLACEHOLDER_NICKNAMES.include?(nickname)
+  end
+
   def email_placeholder?
     !real_email?
   end

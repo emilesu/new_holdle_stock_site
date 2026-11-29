@@ -48,7 +48,7 @@ class Users::OmniauthCallbacksController < Devise::OmniauthCallbacksController
           Rails.logger.info "[OmniAuth WeChat] released #{openid_field}=#{open_id} from user #{other.id} to user #{user.id}"
         end
         updates = { openid_field => open_id }
-        updates[:nickname] = wx_nickname if wx_nickname.present?
+        updates[:nickname] = wx_nickname if wx_nickname.present? && user.nickname_placeholder?
         updates[:avatar] = wx_avatar if wx_avatar.present?
         sync_wechat_profile(user, updates)
         sign_in user
@@ -71,7 +71,7 @@ class Users::OmniauthCallbacksController < Devise::OmniauthCallbacksController
       end
       updates = {}
       updates[:weixin_unionid] = union_id if union_id.present?
-      updates[:nickname] = wx_nickname if wx_nickname.present?
+      updates[:nickname] = wx_nickname if wx_nickname.present? && user.nickname_placeholder?
       updates[:avatar] = wx_avatar if wx_avatar.present?
       sync_wechat_profile(user, updates)
       sign_in user
