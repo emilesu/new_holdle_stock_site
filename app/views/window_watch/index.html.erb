@@ -21,21 +21,21 @@
             由 ww-selection-cache restore 套用该市场记忆的视图+选项（带 view 会被 R1 重置语义跳过恢复）；
             目标市场无该月快照时 controller 自动回落 latest %>
         <% { "CN" => "A股", "US" => "美股" }.each do |mk, label| %>
-          <%= link_to label, window_watch_path(market: mk, month: @snapshot.month),
+          <%= link_to label, window_watch_path(market: mk),
                 class: "px-3 py-1.5 rounded-md border #{'bg-ink text-white font-medium' if @market == mk} #{'border-line text-muted hover:text-ink' unless @market == mk}" %>
         <% end %>
         <span class="w-px h-4 bg-line mx-1 shrink-0" aria-hidden="true"></span>
-        <%# 视图/档位切换保留判定月（month=latest 时无副作用） %>
-        <%= link_to "财务预设", window_watch_path(market: @market, view: "main", month: @snapshot.month),
+        <%# 视图/档位切换不再携带判定月（判定月固定最新） %>
+        <%= link_to "财务预设", window_watch_path(market: @market, view: "main"),
               class: "px-3 py-1.5 rounded-md border #{'bg-white border-ink text-ink font-medium' if @view == 'main'} #{'border-line text-muted hover:text-ink' unless @view == 'main'}" %>
-        <%= link_to "全部股票", window_watch_path(market: @market, view: "all", month: @snapshot.month),
+        <%= link_to "全部股票", window_watch_path(market: @market, view: "all"),
               class: "px-3 py-1.5 rounded-md border #{'bg-white border-ink text-ink font-medium' if @view == 'all'} #{'border-line text-muted hover:text-ink' unless @view == 'all'}" %>
         <% if @view == "main" %>
-          <%# 三维筛选控件（2026-11-25 老板定）：年数 × 满足方式 × ROE阈值；切换互不丢失（保留 month） %>
+          <%# 三维筛选控件（2026-11-25 老板定）：年数 × 满足方式 × ROE阈值；切换互不丢失 %>
           <span class="ml-3 text-hl-12 text-muted-3">近</span>
           <div class="inline-flex shrink-0 rounded-md border border-line overflow-hidden divide-x divide-line" role="group" aria-label="财年数">
             <% WindowWatch::FinancialPreset::YEARS.each do |y| %>
-              <%= link_to "#{y}年", window_watch_path(market: @market, view: "main", years: y, mode: @mode, band: @band, month: @snapshot.month),
+              <%= link_to "#{y}年", window_watch_path(market: @market, view: "main", years: y, mode: @mode, band: @band),
                     class: "px-2 py-1 text-hl-12 #{y == @years ? 'bg-ink text-white font-medium' : 'bg-white text-muted hover:text-ink'}" %>
             <% end %>
           </div>
@@ -44,14 +44,14 @@
                            "average" => "平均满足：N 年算术平均 ≥ 阈值，且每年 ROE ≥ 阈值×70%，主值取 N 年算术平均（两种模式均要求每年经营现金流为正）" } %>
           <div class="inline-flex shrink-0 rounded-md border border-line overflow-hidden divide-x divide-line" role="group" aria-label="满足方式">
             <% WindowWatch::FinancialPreset::MODES.each do |md| %>
-              <%= link_to WindowWatch::FinancialPreset::MODE_NAMES[md], window_watch_path(market: @market, view: "main", years: @years, mode: md, band: @band, month: @snapshot.month),
+              <%= link_to WindowWatch::FinancialPreset::MODE_NAMES[md], window_watch_path(market: @market, view: "main", years: @years, mode: md, band: @band),
                     class: "hl-tip px-2 py-1 text-hl-12 #{md == @mode ? 'bg-ink text-white font-medium' : 'bg-white text-muted hover:text-ink'}",
                     data: { tip: mode_tips[md] } %>
             <% end %>
           </div>
           <div class="inline-flex shrink-0 rounded-md border border-line overflow-hidden divide-x divide-line" role="group" aria-label="ROE 阈值">
             <% WindowWatch::FinancialPreset::BANDS.each do |b| %>
-              <%= link_to "#{b}%", window_watch_path(market: @market, view: "main", years: @years, mode: @mode, band: b, month: @snapshot.month),
+              <%= link_to "#{b}%", window_watch_path(market: @market, view: "main", years: @years, mode: @mode, band: b),
                     class: "px-2.5 py-1 text-hl-12 #{b == @band ? 'bg-ink text-white font-medium' : 'bg-white text-muted hover:text-ink'}" %>
             <% end %>
           </div>
@@ -59,20 +59,7 @@
         <% else %>
           <span class="ml-2 text-hl-12 text-muted-4">全部=技术形态全量列表</span>
         <% end %>
-        <%# R2②：判定月切换（历史快照回看；切换时筛选条件重置，行为与视图开关一致） %>
-        <% if @months.size > 1 %>
-          <%= form_with url: window_watch_path, method: :get, class: "ml-auto flex items-center gap-1.5" do %>
-            <%= hidden_field_tag :market, @market %>
-            <%= hidden_field_tag :view, @view %>
-            <label class="text-hl-12 text-muted-3" for="ww_month">判定月</label>
-            <select id="ww_month" name="month" class="px-2 py-1.5 text-hl-12 border border-line rounded-md bg-white focus:border-link">
-              <% @months.each do |m| %>
-                <option value="<%= m %>" <%= "selected" if m == @snapshot.month %>><%= m %></option>
-              <% end %>
-            </select>
-            <button type="submit" class="px-2.5 py-1.5 text-hl-12 rounded-md border border-line text-muted hover:text-ink hover:border-ink">切换</button>
-          <% end %>
-        <% end %>
+        <%# 判定月固定取最新快照（2026-12-01 老板定：删除历史月份切换器，只展示最新判定月） %>
       </div>
 
       <% if @view == "main" %>

@@ -16,10 +16,8 @@ class WindowWatchController < ApplicationController
     # 契约 v0.8：市场维度（白名单枚举，默认 CN——CN 行为零变化）；US tab 承载同 A 股样式
     @market = params[:market].to_s.upcase
     @market = @market.in?(WindowWatchSnapshot::MARKETS) ? @market : "CN"
-    # R2②：月份切换（历史快照回看）；非法/不存在月份回落该市场 latest（格式权威源=契约边界 SnapshotIngest）
-    month_param = params[:month].to_s
-    @snapshot = (month_param.match?(WindowWatch::SnapshotIngest::MONTH_FORMAT) && WindowWatchSnapshot.find_by(month: month_param, market: @market)) ||
-                WindowWatchSnapshot.latest(market: @market)
+    # 判定月固定取最新（2026-12-01 老板定：取消历史月份切换，只展示最新判定月，不给用户选择）
+    @snapshot = WindowWatchSnapshot.latest(market: @market)
     @is_member = user_signed_in? && current_user.content_tier >= User::TIER_MEMBER
     return unless @snapshot
     unless @is_member
@@ -27,8 +25,6 @@ class WindowWatchController < ApplicationController
       @preset_counts = teaser_preset_counts
       return
     end
-
-    @months = WindowWatchSnapshot.recent_first(@market).limit(24).pluck(:month)
 
     # R1：视图开关只切 main/all，筛选条件随视图重置（行为一致）
     @view = params[:view] == "all" ? "all" : "main"

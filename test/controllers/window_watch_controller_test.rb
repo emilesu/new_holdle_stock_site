@@ -258,13 +258,13 @@ class WindowWatchControllerTest < ActionDispatch::IntegrationTest
     assert_includes response.body, "本月状态A·暂不开窗暂无股票"
   end
 
-  # ---- R2 月份切换与全量检索 ----
+  # ---- R2 判定月（固定最新）与全量检索 ----
 
-  test "R2 月份切换：指定历史月渲染该快照，非法/不存在月份回落 latest" do
+  test "R2 判定月固定最新：历史月份参数被忽略，始终渲染 latest" do
     WindowWatch::SnapshotIngest.call(payload: ww_payload(month: "2026-09", trade_date: "2026-10-09"), source_ip: "127.0.0.1")
     sign_in users(:two)
     get window_watch_path(month: "2026-09")
-    assert_includes response.body, "判定月：2026-09 月K收盘"
+    assert_includes response.body, "判定月：2026-10 月K收盘"
     get window_watch_path(month: "2999-01")
     assert_includes response.body, "判定月：2026-10 月K收盘"
   end
@@ -459,9 +459,9 @@ class WindowWatchControllerTest < ActionDispatch::IntegrationTest
     get window_watch_path(market: "US", view: "all")
     assert_includes response.body, "英伟达"
     refute_includes response.body, "中国核电"
-    # 评审修复4+市场记忆：tab 保留判定月、刻意不带 view（进入后由 ww-selection-cache restore 套用该市场记忆）
-    assert_includes response.body, "window-watch?market=CN&amp;month=2026-10"
-    refute_includes response.body, "window-watch?market=CN&amp;month=2026-10&amp;view="
+    # 评审修复4+市场记忆：tab 不带 month（判定月固定最新）、刻意不带 view（进入后由 ww-selection-cache restore 套用该市场记忆）
+    assert_includes response.body, "window-watch?market=CN"
+    refute_includes response.body, "window-watch?market=CN&amp;view="
   end
 
   test "非法 market 参数回落 CN" do
