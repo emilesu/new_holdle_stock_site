@@ -83,7 +83,7 @@ class StocksMonthlyTrendTest < ActionDispatch::IntegrationTest
     assert_in_delta hist.last, last["hist"], 1e-5
   end
 
-  test "adj=qfq 的 MACD 按等差前复权（不复权收盘 − qfq_offset）递推" do
+  test "adj=qfq 的 MACD 按标准除权序列（scale × 收盘 + base）递推" do
     create_bars(150)
     # 人为给最后一根设置参数：MACD 必须用 scale × close + base，而不是等比前复权价
     last_bar = @stock.stock_monthly_bars.order(:trade_date).last

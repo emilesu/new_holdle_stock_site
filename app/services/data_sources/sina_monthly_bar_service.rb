@@ -449,7 +449,7 @@ module DataSources
       #
       # 返回 [本轮实际修正过的 trade_date 数组, 本轮所依赖的日线（可能为 nil/空）]。
       # daily_bars 为调用方已抓取的日线（BJ920 历史回补时复用），避免同一只股票重复请求；
-      # 返回值继续向后传，供等差偏移（qfq_offset）复用同一份日线，不多发请求
+      # 返回值继续向后传，供标准除权参数（qfq_macd_scale/base）复用同一份日线，不多发请求
       def correct_event_months(stock, bars, qfq_factors, hfq_factors, mode:, daily_bars: nil)
         event_dates = qfq_factors.map { |f| f[:date] }.reject { |d| d.year < 1970 } # 剔除 1900 哨兵
         affected = bars.select do |bar|
