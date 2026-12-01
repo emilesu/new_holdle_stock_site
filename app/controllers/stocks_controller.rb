@@ -614,7 +614,8 @@ class StocksController < ApplicationController
 
   # 月K三联图数据
   # 关键点：MACD 必须用「库内全部历史」算完再按区间切片（预热不足会失真）。
-  # 前复权用等差（减法）口径，与东方财富/同花顺/腾讯一致；后复权保持等比。
+  # K线：前复权用等差（减法）口径，与东方财富/同花顺/腾讯一致；后复权保持等比。
+  # MACD：两种复权视图都用等差序列（见 compute_trend_macd），切换复权不改变红绿。
   def fetch_monthly_trend(stock, range, adj)
     all_bars = stock.stock_monthly_bars.chronological.to_a
     if all_bars.empty?
@@ -660,19 +661,20 @@ class StocksController < ApplicationController
     }
   end
 
-  # MACD 递推序列按复权模式选择：
-  #   hfq        —— 后复权等比序列（与改造前一致）
-  #   equal_diff —— 等差前复权：不复权收盘 − 累计分红偏移（东财/同花顺口径）
-  #   ratio_fallback —— 偏移尚未回填完成时退回等比，保证页面不空窗
+  # MACD 递推序列：
+  #   equal_diff —— 等差前复权（不复权收盘 − 累计分红偏移），东财/同花顺口径。
+  #                 前/后复权共用同一序列：等差后复权 = 等差前复权 + 常数，而 EMA 对常数平移不变，
+  #                 故两种复权视图的 MACD 完全相同，切换复权时红绿不会变化（与东财行为一致）。
+  #   hfq / ratio_fallback —— 偏移尚未回填完成时的过渡兜底，沿用改造前口径
   def compute_trend_macd(bars, adj)
-    return [compute_macd(bars.map { |bar| bar.hfq_close.to_f }), "hfq"] if adj == "hfq"
-
     if bars.all? { |bar| !bar.qfq_offset.nil? }
       return [compute_macd(bars.map { |bar| bar.close.to_f - bar.qfq_offset.to_f }), "equal_diff"]
     end
 
-    # 过渡期兜底：等比的 EMA 是线性算子，后复权序列乘常数即可还原前复权口径
     macd = compute_macd(bars.map { |bar| bar.hfq_close.to_f })
+    return [macd, "hfq"] if adj == "hfq"
+
+    # 前复权兜底：等比的 EMA 是线性算子，后复权序列乘常数即可还原前复权口径
     hfq_last = bars.map(&:hfq_factor).compact.max || BigDecimal(1)
     scale = 1.0 / hfq_last.to_f
     [

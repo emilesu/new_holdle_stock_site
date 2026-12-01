@@ -115,8 +115,22 @@ class StocksMonthlyTrendTest < ActionDispatch::IntegrationTest
     assert_in_delta hist.last, body["macd"].last["hist"], 1e-5
   end
 
-  test "adj=hfq 的 MACD 仍用等比后复权序列" do
+  test "前/后复权的 MACD 完全相同（等差序列不随复权切换）" do
     create_bars(150)
+    get monthly_trend_stock_path(@stock, format: :json), params: { range: "all", adj: "qfq" }
+    qfq_body = response.parsed_body
+    assert_equal "equal_diff", qfq_body["meta"]["macd_basis"]
+
+    get monthly_trend_stock_path(@stock, format: :json), params: { range: "all", adj: "hfq" }
+    hfq_body = response.parsed_body
+    assert_equal "equal_diff", hfq_body["meta"]["macd_basis"]
+    assert_equal qfq_body["macd"], hfq_body["macd"], "切换复权不应改变 MACD 红绿与数值"
+  end
+
+  test "hfq 视图在偏移缺失时回落等比后复权序列" do
+    create_bars(150)
+    StockMonthlyBar.where(stock_id: @stock.id).update_all(qfq_offset: nil)
+
     get monthly_trend_stock_path(@stock, format: :json), params: { range: "all", adj: "hfq" }
     body = response.parsed_body
     assert_equal "hfq", body["meta"]["macd_basis"]
