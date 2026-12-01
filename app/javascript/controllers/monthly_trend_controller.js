@@ -194,10 +194,10 @@ export default class extends Controller {
     this.setStatus("")
 
     if (this.hasMacdNoteTarget) {
-      // MACD 固定按等差前复权递推（前/后复权视图完全相同，切换复权颜色不变）；
-      // 偏移未回填完成时接口回落等比，文案如实标注
+      // MACD 固定按标准除权前复权递推（先减现金、再除送转；前/后复权视图完全相同）；
+      // 参数未回填完成时接口回落等比，文案如实标注
       const basis = payload.meta && payload.meta.macd_basis
-      const label = basis === "ratio_fallback" ? "前复权（等比）" : basis === "hfq" ? "等比后复权" : "等差（不随复权切换）"
+      const label = basis === "ratio_fallback" ? "前复权（等比）" : basis === "hfq" ? "等比后复权" : "标准除权（不随复权切换）"
       this.macdNoteTarget.textContent = `MACD · ${label}`
     }
 

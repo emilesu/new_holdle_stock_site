@@ -23,12 +23,12 @@ class WindowWatchMonthlySparklineTest < ActiveSupport::TestCase
     assert_in_delta hist_series([10, 11, 12, 13, 14, 15]).last, res.values.last, 1e-9
   end
 
-  test "有 qfq_offset 时按等差前复权序列递推（不复权收盘 − 偏移）" do
+  test "有标准除权参数时按 scale × 不复权收盘 + base 递推" do
     give_bars(%w[2026-05 2026-06 2026-07 2026-08 2026-09 2026-10], adjusted: true)
     res = spark
 
-    # 末两月偏移 5：序列 = 10,11,12,13,9,10
-    expected = hist_series([10, 11, 12, 13, 9, 10]).last
+    # 参数 scale=2 / base=-3：序列 = 17,19,21,23,25,27
+    expected = hist_series([17, 19, 21, 23, 25, 27]).last
     assert_in_delta expected, res.values.last, 1e-9
   end
 
@@ -78,8 +78,8 @@ class WindowWatchMonthlySparklineTest < ActiveSupport::TestCase
     WindowWatch::MonthlySparkline.call([@row], snapshot_month: @snapshot.month)["sh601985"]
   end
 
-  # adjusted=false：只写后复权列（模拟 qfq_offset 未回填），走等比回落分支
-  # adjusted=true：补写不复权收盘与等差偏移，走等差分支（末两月偏移 5）
+  # adjusted=false：只写后复权列（模拟标准除权参数未回填），走等比回落分支
+  # adjusted=true：补写不复权收盘与标准除权参数（scale=2 / base=-3），走标准除权分支
   def give_bars(months, adjusted: false)
     months.each_with_index do |m, i|
       y, mo = m.split("-").map(&:to_i)
@@ -87,7 +87,8 @@ class WindowWatchMonthlySparklineTest < ActiveSupport::TestCase
       attrs = { market: "CN", trade_date: Date.new(y, mo, -1), hfq_close: close, hfq_factor: 1 }
       if adjusted
         attrs[:close] = close
-        attrs[:qfq_offset] = i >= months.size - 2 ? 5 : 0
+        attrs[:qfq_macd_scale] = 2
+        attrs[:qfq_macd_base] = -3
       end
       @stock.stock_monthly_bars.create!(attrs)
     end

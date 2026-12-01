@@ -663,13 +663,14 @@ class StocksController < ApplicationController
   end
 
   # MACD 递推序列：
-  #   equal_diff —— 等差前复权（不复权收盘 − 累计分红偏移），东财/同花顺口径。
-  #                 偏移回填完成后前/后复权共用同一序列：等差后复权 = 等差前复权 + 常数，
-  #                 而 EMA 对常数平移不变，故两种复权视图的 MACD 完全相同，切换复权时红绿不会变化
-  #   hfq / ratio_fallback —— 偏移尚未回填完成时的过渡兜底，沿用改造前口径（两视图不保证一致）
+  #   ex_rights —— 标准除权前复权：前复权价 = (不复权价 − 每股现金分红) ÷ (1 + 每股送转)，
+  #                与东财/同花顺/腾讯同口径。前/后复权共用同一序列：等差后复权 = 等差前复权 + 常数，
+  #                而 EMA 对常数平移不变，故两种复权视图的 MACD 完全相同，切换复权时红绿不会变化
+  #   hfq / ratio_fallback —— 参数尚未回填完成时的过渡兜底，沿用改造前口径（两视图不保证一致）
   def compute_trend_macd(bars, adj)
-    if bars.all? { |bar| !bar.qfq_offset.nil? }
-      return [compute_macd(bars.map { |bar| bar.close.to_f - bar.qfq_offset.to_f }), "equal_diff"]
+    if bars.all? { |bar| !bar.qfq_macd_scale.nil? && !bar.qfq_macd_base.nil? }
+      series = bars.map { |bar| bar.qfq_macd_scale.to_f * bar.close.to_f + bar.qfq_macd_base.to_f }
+      return [compute_macd(series), "ex_rights"]
     end
 
     macd = compute_macd(bars.map { |bar| bar.hfq_close.to_f })

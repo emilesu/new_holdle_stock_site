@@ -43,9 +43,9 @@ module WindowWatch
         start_date = Date.new(y, m, 1) - WARMUP_MONTHS.months
         StockMonthlyBar.where(stock_id: stock_ids).where(trade_date: start_date..)
                        .order(:stock_id, :trade_date)
-                       .pluck(:stock_id, :trade_date, :hfq_close, :hfq_factor, :close, :qfq_offset)
-                       .each_with_object({}) do |(id, d, c, f, raw, offset), h|
-          (h[id] ||= []) << [d.strftime("%Y-%m"), c.to_f, f.to_f, raw.to_f, offset&.to_f]
+                       .pluck(:stock_id, :trade_date, :hfq_close, :hfq_factor, :close, :qfq_macd_scale, :qfq_macd_base)
+                       .each_with_object({}) do |(id, d, c, f, raw, scale, base), h|
+          (h[id] ||= []) << [d.strftime("%Y-%m"), c.to_f, f.to_f, raw.to_f, scale&.to_f, base&.to_f]
         end
       end
 
@@ -71,13 +71,13 @@ module WindowWatch
         Result.new(values: values, lagged: latest_db_month != snapshot_month, cutoff: latest_db_month)
       end
 
-      # 等差前复权序列（不复权收盘 − 累计分红偏移）递推 hist，与详情页三联图同口径；
-      # 偏移未回填完成时退回等比（后复权 ÷ 末期因子），保证卡片不空窗
+      # 标准除权前复权序列（scale × 不复权收盘 + base）递推 hist，与详情页三联图同口径；
+      # 参数未回填完成时退回等比（后复权 ÷ 末期因子），保证卡片不空窗
       def to_qfq_hist(bar_rows)
         return {} if bar_rows.nil? || bar_rows.size < 2
 
-        if bar_rows.all? { |row| !row[4].nil? }
-          hist = compute_hist(bar_rows.map { |(_m, _hfq, _f, raw, offset)| raw - offset })
+        if bar_rows.all? { |row| !row[4].nil? && !row[5].nil? }
+          hist = compute_hist(bar_rows.map { |(_m, _hfq, _f, raw, scale, base)| scale * raw + base })
           return bar_rows.each_with_index.to_h { |(month, *_), index| [month, hist[index]] }
         end
 

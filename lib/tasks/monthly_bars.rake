@@ -36,20 +36,20 @@ namespace :monthly_bars do
     run_monthly_bars_batch("monthly_bars_refresh_us", "美股月K增量", :incremental, "US")
   end
 
-  desc "回填 A股月K等差前复权偏移（qfq_offset）：只写偏移列，不改任何价格；LIMIT=n 可限量试跑"
-  task backfill_qfq_offset: :environment do
-    # 全局互斥：回填逐股抓全历史日线，且与 22:00 的月K增量写同一批行；
+  desc "回填 A股月K标准除权前复权参数（qfq_macd_scale/base）：只写参数列，不改价格；LIMIT=n 可限量试跑"
+  task backfill_qfq_macd: :environment do
+    # 全局互斥：回填逐股抓因子与分红数据，且与 22:00 的月K增量写同一批行；
     # 复用 CrawlerScheduleJob 的同一道闸门（CrawlerExecution.running），有任务在跑直接退出
     running = CrawlerExecution.running.first
     abort "存在运行中的爬虫任务（#{running.task_name}），请等待结束后再回填" if running
 
     execution = CrawlerExecution.create!(
-      task_key: "monthly_bars_backfill_qfq_offset",
-      task_name: "A股月K等差偏移回填",
+      task_key: "monthly_bars_backfill_qfq_macd",
+      task_name: "A股月K标准除权参数回填",
       trigger_source: "manual",
       market: "CN",
       status: "running",
-      message: "等差偏移回填中...",
+      message: "标准除权参数回填中...",
       duration: 0,
       executed_at: Time.current
     )
@@ -60,14 +60,14 @@ namespace :monthly_bars do
     total = scope.count
     updated = 0
     skipped = 0
-    puts "等差偏移回填开始：#{total} 只"
+    puts "标准除权参数回填开始：#{total} 只"
 
     begin
       scope.each_with_index do |stock, index|
-        result = DataSources::SinaMonthlyBarService.backfill_qfq_offsets(stock)
+        result = DataSources::SinaMonthlyBarService.backfill_qfq_macd(stock)
         if result[:skipped]
           skipped += 1
-          Rails.logger.warn "[QfqOffsetBackfill] #{stock.symbol} 跳过（因子或日线缺失）"
+          Rails.logger.warn "[QfqMacdBackfill] #{stock.symbol} 跳过（因子或分红数据缺失）"
         else
           updated += 1
         end
@@ -78,7 +78,7 @@ namespace :monthly_bars do
 
       execution.update!(status: "success", duration: (Time.current - started_at).round,
                         message: "回填完成：成功 #{updated} 只，跳过 #{skipped} 只")
-      puts "等差偏移回填完成：成功 #{updated} 只，跳过 #{skipped} 只"
+      puts "标准除权参数回填完成：成功 #{updated} 只，跳过 #{skipped} 只"
     rescue => e
       execution.update!(status: "failed", duration: (Time.current - started_at).round, message: e.message)
       raise

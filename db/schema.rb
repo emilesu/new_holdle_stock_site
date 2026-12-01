@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[7.1].define(version: 2026_12_01_120000) do
+ActiveRecord::Schema[7.1].define(version: 2026_12_01_160000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "plpgsql"
 
@@ -614,7 +614,9 @@ ActiveRecord::Schema[7.1].define(version: 2026_12_01_120000) do
     t.decimal "hfq_factor", precision: 20, scale: 10, comment: "该月适用的后复权因子"
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
-    t.decimal "qfq_offset", precision: 12, scale: 4, comment: "该月末之后发生的分红/送转折算金额合计（等差前复权偏移，用于MACD递推）"
+    t.decimal "qfq_offset", precision: 12, scale: 4, comment: "【已废弃】旧等差偏移（送转误当减法），MACD 已改用 qfq_macd_scale/base"
+    t.decimal "qfq_macd_scale", precision: 20, scale: 10, comment: "标准除权前复权的缩放系数（送转取倒数累乘），MACD 递推用：scale×不复权收盘+base"
+    t.decimal "qfq_macd_base", precision: 12, scale: 4, comment: "标准除权前复权的常数项（现金分红累减），MACD 递推用：scale×不复权收盘+base"
     t.index ["market", "trade_date"], name: "index_stock_monthly_bars_on_market_and_trade_date"
     t.index ["stock_id", "trade_date"], name: "index_stock_monthly_bars_on_stock_id_and_trade_date", unique: true
   end

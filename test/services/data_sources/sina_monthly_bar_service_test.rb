@@ -4,6 +4,7 @@ require "test_helper"
 class SinaMonthlyBarServiceTest < ActiveSupport::TestCase
   Service = DataSources::SinaMonthlyBarService
   FactorService = DataSources::SinaAdjFactorService
+  DividendService = DataSources::EastMoneyDividendService
 
   JAN = Date.new(2024, 1, 31)
   FEB = Date.new(2024, 2, 29)
@@ -13,11 +14,13 @@ class SinaMonthlyBarServiceTest < ActiveSupport::TestCase
     @stock = Stock.create!(symbol: "SH999999", name: "月K测试", market: "CN")
     Service.http_client = nil
     FactorService.http_client = nil
+    DividendService.http_client = nil
   end
 
   teardown do
     Service.http_client = nil
     FactorService.http_client = nil
+    DividendService.http_client = nil
   end
 
   # ====================================================
@@ -123,67 +126,122 @@ class SinaMonthlyBarServiceTest < ActiveSupport::TestCase
   end
 
   # ====================================================
-  # 等差前复权偏移（qfq_offset，MACD 递推基准）
+  # 标准除权前复权参数（qfq_macd_scale/base，MACD 递推基准）
   # ====================================================
-  test "等差偏移 = 该月末之后事件的折算金额之和（除权前收盘 × (1 − 因子比)）" do
-    stub_http
+  test "纯现金分红：因子比定总额、分红明细定比例" do
+    stub_http(
+      qfq_events: [{ "d" => "1900-01-01", "f" => "1.0" }, { "d" => "2024-03-15", "f" => "0.99" }],
+      hfq_events: [{ "d" => "1900-01-01", "f" => "1.0" }, { "d" => "2024-03-15", "f" => "1.0101010101" }],
+      dividend_events: [{ "EX_DIVIDEND_DATE" => "2024-03-15", "PRETAX_BONUS_RMB" => 1.0 }]
+    )
+
     Service.refresh(@stock, mode: :full)
 
     bars = @stock.stock_monthly_bars.order(:trade_date)
-    # 03-15 除权：除权前收盘 = 03-01 日线收盘 10.00，因子比 1/2 ⇒ D = 10 × (1 − 0.5) = 5.0
-    assert_equal BigDecimal("5.0"), bars.first.qfq_offset
-    assert_equal BigDecimal("5.0"), bars.second.qfq_offset
-    assert_equal BigDecimal("0.0"), bars.last.qfq_offset, "事件发生在 3 月内，不计入 3 月末之后的偏移"
+    # 因子比 0.99、无送转 ⇒ 隐含每股现金 = 10 × (1 − 0.99) = 0.10
+    assert_equal BigDecimal("1.0"), bars.first.qfq_macd_scale
+    assert_equal BigDecimal("-0.1"), bars.first.qfq_macd_base
+    assert_equal BigDecimal("-0.1"), bars.second.qfq_macd_base
+    assert_equal BigDecimal("0.0"), bars.last.qfq_macd_base, "事件月自身不参与（收盘已在除权后）"
   end
 
-  test "无分红事件时偏移恒为 0，且不请求日线" do
-    stub_http(hfq_events: [{ "d" => "1900-01-01", "f" => "1.0" }], qfq_events: [{ "d" => "1900-01-01", "f" => "1.0" }])
+  test "送转按比例缩股（除法），不是减法" do
+    stub_http(dividend_events: [{ "EX_DIVIDEND_DATE" => "2024-03-15", "BONUS_IT_RATIO" => 10 }])
 
     Service.refresh(@stock, mode: :full)
 
-    assert_equal 0, Service.http_client.calls.count { |url| url.include?("scale=240") }
-    assert @stock.stock_monthly_bars.pluck(:qfq_offset).all?(&:zero?)
+    jan = @stock.stock_monthly_bars.find_by(trade_date: JAN)
+    # 因子比 0.5（10 送 10）⇒ 隐含现金 = 10 × (1 − 0.5 × 2) = 0
+    assert_equal BigDecimal("0.5"), jan.qfq_macd_scale
+    assert_equal BigDecimal("0.0"), jan.qfq_macd_base
+    assert_equal BigDecimal("5.0"), (jan.close * jan.qfq_macd_scale + jan.qfq_macd_base).round(4)
   end
 
-  test "有分红事件但日线缺失时不写偏移，不污染 MACD 基准" do
-    stub_http(daily_body: nil)
+  test "送转 + 现金分红组合：先减现金、再除送转" do
+    stub_http(
+      qfq_events: [{ "d" => "1900-01-01", "f" => "1.0" }, { "d" => "2024-03-15", "f" => "0.48" }],
+      hfq_events: [{ "d" => "1900-01-01", "f" => "1.0" }, { "d" => "2024-03-15", "f" => "2.0833333333" }],
+      dividend_events: [{ "EX_DIVIDEND_DATE" => "2024-03-15", "BONUS_IT_RATIO" => 10 }]
+    )
 
     Service.refresh(@stock, mode: :full)
 
-    assert_nil @stock.stock_monthly_bars.first.qfq_offset
+    jan = @stock.stock_monthly_bars.find_by(trade_date: JAN)
+    # 因子比 0.48、10 送 10 ⇒ 隐含现金 10 × (1 − 0.48 × 2) = 0.4；scale = 0.5，base = −0.2
+    assert_equal BigDecimal("0.5"), jan.qfq_macd_scale
+    assert_equal BigDecimal("-0.2"), jan.qfq_macd_base
+    assert_equal BigDecimal("4.8"), (jan.close * jan.qfq_macd_scale + jan.qfq_macd_base).round(4)
   end
 
-  test "backfill_qfq_offsets 只写偏移列，不改价格" do
+  test "无分红事件时参数为 scale=1 / base=0" do
+    stub_http(
+      dividend_events: [],
+      hfq_events: [{ "d" => "1900-01-01", "f" => "1.0" }],
+      qfq_events: [{ "d" => "1900-01-01", "f" => "1.0" }]
+    )
+
+    Service.refresh(@stock, mode: :full)
+
+    assert @stock.stock_monthly_bars.pluck(:qfq_macd_scale).all? { |value| value == BigDecimal(1) }
+    assert @stock.stock_monthly_bars.pluck(:qfq_macd_base).all?(&:zero?)
+  end
+
+  test "分红数据抓取失败时不写参数，页面回落等比" do
+    stub_http(dividend_body: nil)
+
+    Service.refresh(@stock, mode: :full)
+
+    assert @stock.stock_monthly_bars.pluck(:qfq_macd_scale).all?(&:nil?)
+  end
+
+  test "因子链有、分红明细没有的事件（配股等）按比例缩放兜底" do
+    stub_http(dividend_events: [])
+
+    Service.refresh(@stock, mode: :full)
+
+    jan = @stock.stock_monthly_bars.find_by(trade_date: JAN)
+    # 因子比 1/2 = 0.5，无明细时按乘法缩放
+    assert_equal BigDecimal("0.5"), jan.qfq_macd_scale
+    assert_equal BigDecimal("0.0"), jan.qfq_macd_base
+  end
+
+  test "backfill_qfq_macd 只写参数列，不改价格" do
     stub_http
     Service.refresh(@stock, mode: :full)
 
     jan = @stock.stock_monthly_bars.find_by(trade_date: JAN)
-    jan.update!(qfq_offset: nil)
+    jan.update!(qfq_macd_scale: nil, qfq_macd_base: nil)
     qfq_close_before = jan.qfq_close
     hfq_close_before = jan.hfq_close
 
     stub_http
-    result = Service.backfill_qfq_offsets(@stock)
+    result = Service.backfill_qfq_macd(@stock)
 
     jan.reload
     refute result[:skipped]
-    assert_equal BigDecimal("5.0"), jan.qfq_offset
+    assert_equal BigDecimal("1.0"), jan.qfq_macd_scale
+    # 默认 fixture：因子比 0.5、无送转 ⇒ 隐含现金 10 × 0.5 = 5.0
+    assert_equal BigDecimal("-5.0"), jan.qfq_macd_base
     assert_equal qfq_close_before, jan.qfq_close
     assert_equal hfq_close_before, jan.hfq_close
   end
 
-  test "增量模式无新除权时，新增月份沿用库内最新偏移，不回落等比" do
+  test "增量模式无新除权时，新增月份沿用库内最新参数，且不重抓分红" do
     stub_http(raw_body: raw_bars_body_for(%w[2024-01-31 2024-02-29 2024-03-29 2024-04-30]))
     Service.refresh(@stock, mode: :full)
-    assert_equal BigDecimal("0.0"), @stock.stock_monthly_bars.find_by(trade_date: Date.new(2024, 4, 30)).qfq_offset
+    april = @stock.stock_monthly_bars.find_by(trade_date: Date.new(2024, 4, 30))
+    assert_equal BigDecimal("0.0"), april.qfq_macd_base
 
     stub_http(raw_body: raw_bars_body_for(%w[2024-01-31 2024-02-29 2024-03-29 2024-04-30 2024-05-31]))
     Service.refresh(@stock, mode: :incremental)
 
     assert_equal 0, Service.http_client.calls.count { |url| url.include?("scale=240") },
                  "无新除权时不应再请求日线"
+    assert_equal 0, DividendService.http_client.calls.count { |url| url.include?("RPT_SHAREBONUS_DET") },
+                 "无新除权时不应重抓分红数据"
     may = @stock.stock_monthly_bars.find_by(trade_date: Date.new(2024, 5, 31))
-    assert_equal BigDecimal("0.0"), may.qfq_offset, "新增月份应沿用库内最新偏移"
+    assert_equal BigDecimal("1.0"), may.qfq_macd_scale, "新增月份应沿用库内最新参数"
+    assert_equal BigDecimal("0.0"), may.qfq_macd_base
   end
 
   # ====================================================
@@ -462,7 +520,8 @@ class SinaMonthlyBarServiceTest < ActiveSupport::TestCase
 
     Service.refresh(stock, mode: :full)
 
-    assert_equal 0, Service.http_client.calls.count { |url| url.include?("scale=240") }
+    # 月K回补本身不抓日线；标准除权参数需要「除权前收盘」，最多 1 次日线请求
+    assert_operator Service.http_client.calls.count { |url| url.include?("scale=240") }, :<=, 1
     assert_equal [FEB, MAR], stock.stock_monthly_bars.order(:trade_date).pluck(:trade_date)
   end
 
@@ -537,8 +596,9 @@ class SinaMonthlyBarServiceTest < ActiveSupport::TestCase
   end
 
   # 月K（scale=7200）与日线（scale=240）同源同域，按 scale 参数路由；
-  # daily_body 传 nil 可模拟「日线抓取失败」
-  def stub_http(raw_body: nil, hfq_events: nil, qfq_events: nil, daily_body: :default)
+  # daily_body 传 nil 可模拟「日线抓取失败」；dividend_body 传 nil 可模拟「分红数据抓取失败」
+  def stub_http(raw_body: nil, hfq_events: nil, qfq_events: nil, daily_body: :default,
+                dividend_events: nil, dividend_body: :default)
     Service.http_client = build_client(
       "scale=7200" => raw_body || raw_bars_body,
       "scale=240" => daily_body == :default ? sina_daily_body : daily_body
@@ -547,6 +607,18 @@ class SinaMonthlyBarServiceTest < ActiveSupport::TestCase
       "/qfq.js" => factor_body("qfq", qfq_events || default_qfq_events),
       "/hfq.js" => factor_body("hfq", hfq_events || default_hfq_events)
     )
+    DividendService.http_client = build_client(
+      "RPT_SHAREBONUS_DET" => dividend_body == :default ? dividend_body_for(dividend_events || default_dividend_events) : dividend_body
+    )
+  end
+
+  # 默认与因子事件同日（2024-03-15）的纯现金分红：每 10 股派 2 元
+  def default_dividend_events
+    [{ "EX_DIVIDEND_DATE" => "2024-03-15 00:00:00", "PRETAX_BONUS_RMB" => 2.0 }]
+  end
+
+  def dividend_body_for(events)
+    JSON.generate("result" => { "data" => events })
   end
 
   # 2024-03 事件月日线：03-15 除权（hfq 1→2，qfq 2→1）

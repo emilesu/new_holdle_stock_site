@@ -85,26 +85,26 @@ class StocksMonthlyTrendTest < ActionDispatch::IntegrationTest
 
   test "adj=qfq 的 MACD 按等差前复权（不复权收盘 − qfq_offset）递推" do
     create_bars(150)
-    # 人为给最后一根设置偏移：MACD 必须用 close − offset，而不是等比前复权价
+    # 人为给最后一根设置参数：MACD 必须用 scale × close + base，而不是等比前复权价
     last_bar = @stock.stock_monthly_bars.order(:trade_date).last
-    last_bar.update!(qfq_offset: 3.0)
+    last_bar.update!(qfq_macd_scale: 2.0, qfq_macd_base: -3.0)
 
     get monthly_trend_stock_path(@stock, format: :json), params: { range: "all", adj: "qfq" }
     body = response.parsed_body
-    assert_equal "equal_diff", body["meta"]["macd_basis"]
+    assert_equal "ex_rights", body["meta"]["macd_basis"]
 
-    pairs = StockMonthlyBar.where(stock_id: @stock.id).order(:trade_date).pluck(:close, :qfq_offset)
-    _, _, hist = macd_series(pairs.map { |close, offset| close.to_f - offset.to_f })
+    pairs = StockMonthlyBar.where(stock_id: @stock.id).order(:trade_date).pluck(:close, :qfq_macd_scale, :qfq_macd_base)
+    _, _, hist = macd_series(pairs.map { |close, scale, base| close.to_f * scale.to_f + base.to_f })
     assert_in_delta hist.last, body["macd"].last["hist"], 1e-5
 
-    # 忽略偏移（等比口径）的结果必须不同，证明确实用了等差序列
-    _, _, ratio_hist = macd_series(pairs.map { |close, _offset| close.to_f })
+    # 忽略参数（等比口径）的结果必须不同，证明序列确实经过标准除权换算
+    _, _, ratio_hist = macd_series(pairs.map { |close, _scale, _base| close.to_f })
     refute_in_delta ratio_hist.last, body["macd"].last["hist"], 1e-6
   end
 
-  test "qfq_offset 未回填时回落等比口径并在 meta 标注" do
+  test "标准除权参数未回填时回落等比口径并在 meta 标注" do
     create_bars(150)
-    StockMonthlyBar.where(stock_id: @stock.id).update_all(qfq_offset: nil)
+    StockMonthlyBar.where(stock_id: @stock.id).update_all(qfq_macd_scale: nil, qfq_macd_base: nil)
 
     get monthly_trend_stock_path(@stock, format: :json), params: { range: "all", adj: "qfq" }
     body = response.parsed_body
@@ -115,21 +115,21 @@ class StocksMonthlyTrendTest < ActionDispatch::IntegrationTest
     assert_in_delta hist.last, body["macd"].last["hist"], 1e-5
   end
 
-  test "前/后复权的 MACD 完全相同（等差序列不随复权切换）" do
+  test "前/后复权的 MACD 完全相同（标准除权序列不随复权切换）" do
     create_bars(150)
     get monthly_trend_stock_path(@stock, format: :json), params: { range: "all", adj: "qfq" }
     qfq_body = response.parsed_body
-    assert_equal "equal_diff", qfq_body["meta"]["macd_basis"]
+    assert_equal "ex_rights", qfq_body["meta"]["macd_basis"]
 
     get monthly_trend_stock_path(@stock, format: :json), params: { range: "all", adj: "hfq" }
     hfq_body = response.parsed_body
-    assert_equal "equal_diff", hfq_body["meta"]["macd_basis"]
+    assert_equal "ex_rights", hfq_body["meta"]["macd_basis"]
     assert_equal qfq_body["macd"], hfq_body["macd"], "切换复权不应改变 MACD 红绿与数值"
   end
 
-  test "hfq 视图在偏移缺失时回落等比后复权序列" do
+  test "hfq 视图在参数缺失时回落等比后复权序列" do
     create_bars(150)
-    StockMonthlyBar.where(stock_id: @stock.id).update_all(qfq_offset: nil)
+    StockMonthlyBar.where(stock_id: @stock.id).update_all(qfq_macd_scale: nil, qfq_macd_base: nil)
 
     get monthly_trend_stock_path(@stock, format: :json), params: { range: "all", adj: "hfq" }
     body = response.parsed_body
@@ -234,7 +234,8 @@ class StocksMonthlyTrendTest < ActionDispatch::IntegrationTest
       hfq_high: (close + 1) * 2,
       hfq_low: (close - 1) * 2,
       hfq_factor: 2.0,
-      qfq_offset: 0,
+      qfq_macd_scale: 1.0,
+      qfq_macd_base: 0,
       created_at: now,
       updated_at: now
     }

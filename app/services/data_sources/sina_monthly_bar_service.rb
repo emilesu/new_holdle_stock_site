@@ -43,6 +43,8 @@ module DataSources
     RATIO_TOLERANCE = 1e-4
     # 因子跳变判定容差：真实除权至少千分之几，远大于递推乘积的定点噪声
     FACTOR_EPSILON = 1e-9
+    # 公告派息与因子链隐含金额的相对价差容差：以内视为一致、采用公告值；超出则以因子链为准
+    CASH_TOLERANCE = BigDecimal("0.005")
 
     # 北交所 920 代码段：2025 年起由 83xxxx/87xxxx 迁移而来。
     # 新浪月K（scale=7200）在新代码下只返回迁移日之后的月份，日线（scale=240）则回填了全历史，
@@ -103,12 +105,21 @@ module DataSources
         corrected_dates, daily_bars = correct_event_months(
           stock, bars, qfq_factors, hfq_factors, mode: mode, daily_bars: daily_bars
         )
-        # 等差前复权偏移：仅在拿到日线（有新事件/全量/回补）时才能精确折算；
-        # 拿不到时保持库内已有偏移不动（增量模式），避免用近似值污染 MACD 递推基准
-        offsets_ready = apply_qfq_offsets(stock, bars, qfq_factors, daily_bars)
-        incremental_columns = INCREMENTAL_UPDATE_COLUMNS + (offsets_ready ? [:qfq_offset] : [])
-        full_columns = FULL_UPDATE_COLUMNS + (offsets_ready ? [:qfq_offset] : [])
-        event_columns = EVENT_MONTH_UPDATE_COLUMNS + (offsets_ready ? [:qfq_offset] : [])
+        # 标准除权前复权（MACD 递推基准）：有新事件（事件月待修正）或历史行缺参数时才重算；
+        # 其余情况事件之间仿射参数不变，新增月份直接沿用库内最新参数，无需重复抓分红数据
+        stored_bars = stock.stock_monthly_bars
+        macd_ready =
+          if corrected_dates.any? || !stored_bars.exists? || stored_bars.where(qfq_macd_scale: nil).exists?
+            dividends = EastMoneyDividendService.fetch(stock.symbol)
+            apply_qfq_macd(stock, bars, qfq_factors, dividends, daily_bars)
+          else
+            carry_forward_qfq_macd(stock, bars)
+            false
+          end
+        macd_columns = macd_ready ? %i[qfq_macd_scale qfq_macd_base] : []
+        incremental_columns = INCREMENTAL_UPDATE_COLUMNS + macd_columns
+        full_columns = FULL_UPDATE_COLUMNS + macd_columns
+        event_columns = EVENT_MONTH_UPDATE_COLUMNS + macd_columns
 
         verify_constant_ratio(stock, bars)
         cleanup_stale_dates(stock, bars)
@@ -124,8 +135,8 @@ module DataSources
           # 回补出来的历史行不在本次月K源序列内，单独按新基准重算前复权列
           rebased = rebase_qfq_rows(stock, bars, hfq_factors)
           if rebased.any?
-            # 回补段的行不在本次 payload 内、不带 qfq_offset（偏移已由 update_older_offsets 单独写），
-            # 故这里固定用不含 qfq_offset 的列集，避免把偏移覆盖成 NULL
+            # 回补段的行不在本次 payload 内、不带 MACD 参数（已由 update_older_qfq_macd 单独写），
+            # 故这里固定用不含 qfq_macd_* 的列集，避免把参数覆盖成 NULL
             stock.stock_monthly_bars.upsert_all(
               rebased,
               unique_by: %i[stock_id trade_date],
@@ -349,26 +360,30 @@ module DataSources
             hfq_high: high && (high * hfq_factor).round(PRICE_SCALE),
             hfq_low: low && (low * hfq_factor).round(PRICE_SCALE),
             hfq_factor: hfq_factor.round(FACTOR_SCALE),
-            qfq_offset: nil,
+            qfq_macd_scale: nil,
+            qfq_macd_base: nil,
             created_at: now,
             updated_at: now
           }
         end
       end
 
-      # 回填等差偏移：只写 qfq_offset，不改任何价格列。
-      # 返回 { total:, updated:, skipped: }；skipped=true 表示因子/日线缺失，未写入
-      def backfill_qfq_offsets(stock)
+      # 回填标准除权前复权参数（qfq_macd_scale / qfq_macd_base），不改任何价格列。
+      # 返回 { total:, updated:, skipped: }；skipped=true 表示因子/分红数据缺失，未写入
+      def backfill_qfq_macd(stock)
         dates = stock.stock_monthly_bars.order(:trade_date).pluck(:trade_date)
         return { total: 0, updated: 0, skipped: true } if dates.empty?
 
         qfq_factors = SinaAdjFactorService.fetch_qfq(stock.symbol)
         return { total: dates.size, updated: 0, skipped: true } if qfq_factors.empty?
 
-        events = dividend_events(qfq_factors, fetch_daily_bars(stock.symbol), symbol: stock.symbol)
+        events = qfq_macd_events(
+          qfq_factors, EastMoneyDividendService.fetch(stock.symbol), fetch_daily_bars(stock.symbol),
+          symbol: stock.symbol
+        )
         return { total: dates.size, updated: 0, skipped: true } if events.nil?
 
-        write_offsets(stock, offsets_by_date(dates, events))
+        write_qfq_macd(stock, qfq_macd_params(dates, events))
         { total: dates.size, updated: dates.size, skipped: false }
       end
 
@@ -538,87 +553,111 @@ module DataSources
         factors.reverse_each.find { |f| f[:date] <= date }&.fetch(:factor) || BigDecimal(1)
       end
 
-      # ── 等差前复权偏移（qfq_offset）──
+      # ── 标准除权前复权（qfq_macd_scale / qfq_macd_base）──
       #
-      # 本站月K按新浪因子链做等比前复权，而东方财富/同花顺/腾讯用等差（减法）复权：
-      #   等差前复权价 = 不复权价 − 该月末之后所有分红/送转折算金额之和
-      # 两者在历史区间可差 20~30%，会让月K MACD 的临界月份红绿翻转（实测 6.5% 的股票受影响）。
-      # MACD 递推改用等差序列后与用户软件同色，K 线仍展示等比价格。
+      # 月K MACD 的递推基准用「标准除权前复权」，与东方财富/同花顺/腾讯同口径：
+      #   前复权价 = (不复权价 − 每股现金分红) ÷ (1 + 每股送转)，按事件先后依次施加
+      # 关键：送转是除法、只有现金分红才是减法。若把送转也当减法（旧实现），送转股历史价会被抬高
+      # （SH603725 实测 18.85 vs 同花顺 12.64），MACD 红绿随之失真。
       #
-      # 单个事件的折算金额（与等差复权定义一致，已用 SH600803 逐月对账东财，误差 0.000）：
-      #   D = 除权前一交易日收盘价 × (1 − 事件后因子 ÷ 事件前因子)
+      # 对某一月，把该月之后的事件依次作用后得到仿射变换：前复权价 = scale × 不复权收盘 + base。
+      # 事件之间 scale/base 不变，故新增月份可沿用上一月参数，无需重复抓分红数据。
+      # 公式已用 SH603725 对账同花顺（12.64）、腾讯（12.68），逐分一致。
 
-      # 把偏移写入 bars（payload 行）并同步 payload 之外的历史行；
-      # 返回是否成功（有事件但日线缺失时无法精确折算，保持库内原值）
-      def apply_qfq_offsets(stock, bars, qfq_factors, daily_bars)
+      # 把仿射参数写入 bars（payload 行）并同步 payload 之外的历史行；
+      # 返回是否成功（分红数据抓取失败时保持库内原值）
+      def apply_qfq_macd(stock, bars, qfq_factors, dividends, daily_bars)
         return false if bars.empty?
 
-        events = dividend_events(qfq_factors, daily_bars, symbol: stock.symbol)
-        if events.nil?
-          carry_forward_offsets(stock, bars, qfq_factors)
-          return false
-        end
-
-        offsets = offsets_by_date(bars.map { |bar| bar[:trade_date] }, events)
-        bars.each { |bar| bar[:qfq_offset] = offsets[bar[:trade_date]] }
-
-        update_older_offsets(stock, bars.first[:trade_date], events)
-        true
-      end
-
-      # 日线未抓取（本期没有新除权、无需请求）时，新增的尾部月份沿用库内最新一行偏移（通常为 0）。
-      # 若因子链存在库内尚未消化的新事件，则不做，等下一轮日线修正，避免写入错误偏移
-      def carry_forward_offsets(stock, bars, qfq_factors)
-        latest_event = qfq_factors.reject { |f| f[:date].year < 1970 }.last&.dig(:date)
-        return if latest_event.nil?
-
-        stored = stock.stock_monthly_bars.order(:trade_date).last
-        return if stored.nil? || stored.qfq_offset.nil?
-        return if latest_event > stored.trade_date
-
-        bars.each do |bar|
-          next unless bar[:trade_date] > stored.trade_date
-          next unless bar[:qfq_offset].nil?
-
-          bar[:qfq_offset] = stored.qfq_offset
-        end
-      end
-
-      # 事件金额列表；无事件返回 []，有事件但日线缺失/取不到除权前收盘返回 nil（调用方据此跳过写入）
-      def dividend_events(qfq_factors, daily_bars, symbol: nil)
-        return [] if qfq_factors.size < 2
-
-        pairs = qfq_factors.each_cons(2).select do |previous, current|
+        # 只有存在除权事件时才需要日线（取除权前收盘），无事件标的零额外请求
+        has_events = qfq_factors.each_cons(2).any? do |previous, current|
           current[:date].year >= 1970 &&
             (current[:factor].to_d / previous[:factor].to_d - 1).abs > FACTOR_EPSILON
         end
-        return [] if pairs.empty?
-        return nil if daily_bars.blank?
+        daily_bars ||= fetch_daily_bars(stock.symbol) if has_events
+        events = qfq_macd_events(qfq_factors, dividends, daily_bars, symbol: stock.symbol)
+        return false if events.nil?
 
-        pairs.filter_map do |previous, current|
-          base = close_before(daily_bars, current[:date])
-          if base.nil?
-            # 事件早于日线起点（如北交所迁移股上市前的新三板期分红）：折算金额无从取得，
-            # 整只跳过偏移，避免写入少算的错值；页面回落等比口径，用日志暴露以便人工复核
-            Rails.logger.warn "[SinaMonthlyBar] #{symbol} 除权事件 #{current[:date]} 早于日线起点，跳过等差偏移"
-            return nil
-          end
+        params = qfq_macd_params(bars.map { |bar| bar[:trade_date] }, events)
+        bars.each do |bar|
+          scale, base = params[bar[:trade_date]]
+          bar[:qfq_macd_scale] = scale
+          bar[:qfq_macd_base] = base
+        end
 
-          { date: current[:date], amount: base * (1 - current[:factor].to_d / previous[:factor].to_d) }
+        update_older_qfq_macd(stock, bars.first[:trade_date], events)
+        true
+      end
+
+      # 本期没有新除权时，新增月份沿用库内最新一行的参数（事件之间仿射参数不变）
+      def carry_forward_qfq_macd(stock, bars)
+        latest = stock.stock_monthly_bars.order(:trade_date).last
+        return if latest.nil? || latest.qfq_macd_scale.nil? || latest.qfq_macd_base.nil?
+
+        bars.each do |bar|
+          next unless bar[:trade_date] > latest.trade_date
+
+          bar[:qfq_macd_scale] = latest.qfq_macd_scale
+          bar[:qfq_macd_base] = latest.qfq_macd_base
         end
       end
 
-      # 倒序累加：{ trade_date => 该月末之后所有事件的累计折算金额 }
-      def offsets_by_date(dates, events)
-        offset = BigDecimal(0)
-        cursor = events.size - 1
-        dates.sort.reverse.each_with_object({}) do |date, result|
-          while cursor >= 0 && events[cursor][:date] > date
-            offset += events[cursor][:amount]
-            cursor -= 1
-          end
-          result[date] = offset.round(PRICE_SCALE)
+      # 事件列表：「因子链定总额、分红明细定送转比例」。
+      #   因子比 r 是市场真实除权比例（与东财/同花顺一致，公告派息有时与它不符）；
+      #   分红明细只用来区分该事件里有多少是送转（N）：
+      #   由 r = (1 − D/P) ÷ (1 + N) 反推每股现金 D = P × (1 − r × (1 + N))
+      # 因子链里没有分红明细的事件（配股等）按因子比缩放兜底。
+      # 分红数据为 nil（抓取失败）或日线缺失时返回 nil，调用方不得写入参数
+      def qfq_macd_events(qfq_factors, dividends, daily_bars, symbol: nil)
+        return nil if dividends.nil?
+
+        factor_events = qfq_factors.each_cons(2).filter_map do |previous, current|
+          next if current[:date].year < 1970
+
+          ratio = current[:factor].to_d / previous[:factor].to_d
+          next if (ratio - 1).abs <= FACTOR_EPSILON
+
+          { date: current[:date], ratio: ratio }
         end
+        return [] if factor_events.empty?
+        return nil if daily_bars.blank?
+
+        used = Array.new(dividends.size, false)
+        events = factor_events.map do |factor_event|
+          index = dividends.each_index.find do |i|
+            !used[i] && (dividends[i][:date] - factor_event[:date]).abs <= 3
+          end
+          if index.nil?
+            Rails.logger.info "[SinaMonthlyBar] #{symbol} #{factor_event[:date]} 无分红送转明细（配股等），按因子比缩放"
+            next { date: factor_event[:date], cash: BigDecimal(0), share_ratio: BigDecimal(0),
+                   scale_ratio: factor_event[:ratio] }
+          end
+
+          used[index] = true
+          base = close_before(daily_bars, factor_event[:date])
+          if base.nil?
+            # 事件早于日线起点（如北交所迁移股上市前的新三板期分红）：无法定金额，整只跳过
+            Rails.logger.warn "[SinaMonthlyBar] #{symbol} 除权事件 #{factor_event[:date]} 早于日线起点，跳过标准除权参数"
+            return nil
+          end
+
+          share_ratio = dividends[index][:share_ratio]
+          implied_cash = base * (1 - factor_event[:ratio] * (1 + share_ratio))
+          implied_cash = BigDecimal(0) if implied_cash.negative?
+          # 公告派息与因子链一致（相对价差 ≤ CASH_TOLERANCE）时用公告值（更精确）；
+          # 不一致说明公告口径与真实除权不符（如 600803 2024 年派 0.66 而实际扣 0.91），以因子链为准
+          announced_cash = dividends[index][:cash]
+          cash =
+            if announced_cash && base.positive? &&
+               (announced_cash - implied_cash).abs / base <= CASH_TOLERANCE
+              announced_cash
+            else
+              implied_cash
+            end
+          { date: factor_event[:date], cash: cash, share_ratio: share_ratio }
+        end
+        dividends.each_with_index { |dividend, i| events << dividend unless used[i] }
+        events.sort_by { |event| event[:date] }
       end
 
       # 除权日前一交易日收盘价（daily_bars 按日期升序）
@@ -630,23 +669,44 @@ module DataSources
         daily_bars[index - 1][:close].to_d
       end
 
-      # payload 之外的历史行（北交所 920 回补段）不在本次月K序列内，按偏移分段批量更新
-      def update_older_offsets(stock, earliest_date, events)
+      # 倒序推仿射参数：{ trade_date => [scale, base] }
+      def qfq_macd_params(dates, events)
+        scale = BigDecimal(1)
+        base = BigDecimal(0)
+        cursor = events.size - 1
+        dates.sort.reverse.each_with_object({}) do |date, result|
+          while cursor >= 0 && events[cursor][:date] > date
+            event = events[cursor]
+            if event[:scale_ratio]
+              scale *= event[:scale_ratio]
+            else
+              divisor = BigDecimal(1) + event[:share_ratio]
+              base -= scale * event[:cash] / divisor
+              scale /= divisor
+            end
+            cursor -= 1
+          end
+          result[date] = [scale.round(FACTOR_SCALE), base.round(PRICE_SCALE)]
+        end
+      end
+
+      # payload 之外的历史行（北交所 920 回补段）不在本次月K序列内，按参数分组批量更新
+      def update_older_qfq_macd(stock, earliest_date, events)
         older_dates = stock.stock_monthly_bars
           .where(trade_date: ...earliest_date)
           .order(:trade_date)
           .pluck(:trade_date)
         return if older_dates.empty?
 
-        write_offsets(stock, offsets_by_date(older_dates, events))
+        write_qfq_macd(stock, qfq_macd_params(older_dates, events))
       end
 
-      # 按偏移取值分组批量落库（同一偏移的行合并成一条 UPDATE）
-      def write_offsets(stock, offsets)
-        offsets.group_by { |_date, value| value }.each do |value, pairs|
+      # 按参数分组批量落库（同一组参数的行合并成一条 UPDATE）
+      def write_qfq_macd(stock, params)
+        params.group_by { |_date, value| value }.each do |(scale, base), pairs|
           stock.stock_monthly_bars
                .where(trade_date: pairs.map(&:first))
-               .update_all(qfq_offset: value, updated_at: Time.current)
+               .update_all(qfq_macd_scale: scale, qfq_macd_base: base, updated_at: Time.current)
         end
       end
 
