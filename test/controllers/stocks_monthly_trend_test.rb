@@ -83,6 +83,49 @@ class StocksMonthlyTrendTest < ActionDispatch::IntegrationTest
     assert_in_delta hist.last, last["hist"], 1e-5
   end
 
+  test "adj=qfq 的 MACD 按等差前复权（不复权收盘 − qfq_offset）递推" do
+    create_bars(150)
+    # 人为给最后一根设置偏移：MACD 必须用 close − offset，而不是等比前复权价
+    last_bar = @stock.stock_monthly_bars.order(:trade_date).last
+    last_bar.update!(qfq_offset: 3.0)
+
+    get monthly_trend_stock_path(@stock, format: :json), params: { range: "all", adj: "qfq" }
+    body = response.parsed_body
+    assert_equal "equal_diff", body["meta"]["macd_basis"]
+
+    pairs = StockMonthlyBar.where(stock_id: @stock.id).order(:trade_date).pluck(:close, :qfq_offset)
+    _, _, hist = macd_series(pairs.map { |close, offset| close.to_f - offset.to_f })
+    assert_in_delta hist.last, body["macd"].last["hist"], 1e-5
+
+    # 忽略偏移（等比口径）的结果必须不同，证明确实用了等差序列
+    _, _, ratio_hist = macd_series(pairs.map { |close, _offset| close.to_f })
+    refute_in_delta ratio_hist.last, body["macd"].last["hist"], 1e-6
+  end
+
+  test "qfq_offset 未回填时回落等比口径并在 meta 标注" do
+    create_bars(150)
+    StockMonthlyBar.where(stock_id: @stock.id).update_all(qfq_offset: nil)
+
+    get monthly_trend_stock_path(@stock, format: :json), params: { range: "all", adj: "qfq" }
+    body = response.parsed_body
+    assert_equal "ratio_fallback", body["meta"]["macd_basis"]
+
+    closes = StockMonthlyBar.where(stock_id: @stock.id).order(:trade_date).pluck(:qfq_close).map(&:to_f)
+    _, _, hist = macd_series(closes)
+    assert_in_delta hist.last, body["macd"].last["hist"], 1e-5
+  end
+
+  test "adj=hfq 的 MACD 仍用等比后复权序列" do
+    create_bars(150)
+    get monthly_trend_stock_path(@stock, format: :json), params: { range: "all", adj: "hfq" }
+    body = response.parsed_body
+    assert_equal "hfq", body["meta"]["macd_basis"]
+
+    closes = StockMonthlyBar.where(stock_id: @stock.id).order(:trade_date).pluck(:hfq_close).map(&:to_f)
+    _, _, hist = macd_series(closes)
+    assert_in_delta hist.last, body["macd"].last["hist"], 1e-5
+  end
+
   test "切换复权：bars 逐点比值恒为常数，roe 完全一致" do
     create_bars(150)
     get monthly_trend_stock_path(@stock, format: :json), params: { adj: "qfq" }
@@ -177,6 +220,7 @@ class StocksMonthlyTrendTest < ActionDispatch::IntegrationTest
       hfq_high: (close + 1) * 2,
       hfq_low: (close - 1) * 2,
       hfq_factor: 2.0,
+      qfq_offset: 0,
       created_at: now,
       updated_at: now
     }

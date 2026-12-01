@@ -1,9 +1,9 @@
 module WindowWatch
   # R2 卡片近 6 月柱形 sparkline（契约 v0.5 §四备案）：
-  # 数据源 = Trae 月K库（stock_monthly_bars，后复权收盘递推 MACD，算法与 stocks#show 三联图同源——
+  # 数据源 = Trae 月K库（stock_monthly_bars，等差前复权序列递推 MACD，算法与 stocks#show 三联图同源——
   # DSH 月批的复权与 MACD 递推自始参照本实现，纪要 Q1/Q2 双端逐位一致）
-  # 对账条款（DSH 2026-11-25 确认）：末根柱（判定月）恒以快照 hist 为准；
-  # 月K库滞后（缺判定月）时以快照值补末根并标注数据截至日（lagged=true）
+  # 对账条款（2026-12 调整）：判定月优先取本地月K库递推值（与其余柱同口径）；
+  # 月K库缺判定月（滞后）时以快照 hist 补末根并标注数据截至日（lagged=true）
   # 呈现纪律：仅图形与月份，不渲染任何绝对数值（V11）
   class MonthlySparkline
     MONTHS = 6
@@ -43,9 +43,9 @@ module WindowWatch
         start_date = Date.new(y, m, 1) - WARMUP_MONTHS.months
         StockMonthlyBar.where(stock_id: stock_ids).where(trade_date: start_date..)
                        .order(:stock_id, :trade_date)
-                       .pluck(:stock_id, :trade_date, :hfq_close, :hfq_factor)
-                       .each_with_object({}) do |(id, d, c, f), h|
-          (h[id] ||= []) << [d.strftime("%Y-%m"), c.to_f, f.to_f]
+                       .pluck(:stock_id, :trade_date, :hfq_close, :hfq_factor, :close, :qfq_offset)
+                       .each_with_object({}) do |(id, d, c, f, raw, offset), h|
+          (h[id] ||= []) << [d.strftime("%Y-%m"), c.to_f, f.to_f, raw.to_f, offset&.to_f]
         end
       end
 
@@ -58,7 +58,9 @@ module WindowWatch
         slots = month_seq(snapshot_month)
         values = slots.each_with_index.map do |m, i|
           if m == snapshot_month
-            row.hist.to_f # 对账条款：末根柱恒取快照值
+            # 判定月口径对齐（2026-12）：本地已算出该月时以本地值为准，避免外部快照仍按等比口径
+            # 而下发、与其余 5 根等差柱混用；仅在月K库缺该月（滞后）时才回落快照 hist
+            hist_by_month.fetch(m, row.hist.to_f)
           elsif hist_by_month.key?(m)
             hist_by_month[m]
           elsif i == slots.size - 2
@@ -69,14 +71,20 @@ module WindowWatch
         Result.new(values: values, lagged: latest_db_month != snapshot_month, cutoff: latest_db_month)
       end
 
-      # 后复权序列递推 hist 后 ÷ 末期后复权因子 = 前复权口径（与 stocks_controller#fetch_monthly_trend 一致）
+      # 等差前复权序列（不复权收盘 − 累计分红偏移）递推 hist，与详情页三联图同口径；
+      # 偏移未回填完成时退回等比（后复权 ÷ 末期因子），保证卡片不空窗
       def to_qfq_hist(bar_rows)
         return {} if bar_rows.nil? || bar_rows.size < 2
-        closes = bar_rows.map { |(_m, c, _f)| c }
-        raw = compute_hist(closes)
-        last_factor = bar_rows.map { |(_m, _c, f)| f }.compact.max
+
+        if bar_rows.all? { |row| !row[4].nil? }
+          hist = compute_hist(bar_rows.map { |(_m, _hfq, _f, raw, offset)| raw - offset })
+          return bar_rows.each_with_index.to_h { |(month, *_), index| [month, hist[index]] }
+        end
+
+        hist = compute_hist(bar_rows.map { |(_m, hfq, _f, *_rest)| hfq })
+        last_factor = bar_rows.map { |(_m, _c, f, *_rest)| f }.compact.max
         scale = last_factor.to_f > 0 ? 1.0 / last_factor : 1.0
-        bar_rows.each_with_index.to_h { |(m, _c, _f), i| [m, raw[i] * scale] }
+        bar_rows.each_with_index.to_h { |(month, *_), index| [month, hist[index] * scale] }
       end
 
       def compute_hist(closes)

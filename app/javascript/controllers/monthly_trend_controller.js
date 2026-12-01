@@ -194,7 +194,10 @@ export default class extends Controller {
     this.setStatus("")
 
     if (this.hasMacdNoteTarget) {
-      this.macdNoteTarget.textContent = `MACD · ${payload.adj === "hfq" ? "后复权" : "前复权"}口径`
+      // 前复权=等差（东财/同花顺同口径）；偏移回填未完成时接口回落等比，文案如实标注
+      const basis = payload.meta && payload.meta.macd_basis
+      const label = payload.adj === "hfq" ? "后复权" : basis === "ratio_fallback" ? "前复权（等比）" : "等差前复权"
+      this.macdNoteTarget.textContent = `MACD · ${label}`
     }
 
     // 返回 promise：由 load() await，异常才能被它的 try/catch 兜住

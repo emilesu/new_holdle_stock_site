@@ -123,6 +123,70 @@ class SinaMonthlyBarServiceTest < ActiveSupport::TestCase
   end
 
   # ====================================================
+  # 等差前复权偏移（qfq_offset，MACD 递推基准）
+  # ====================================================
+  test "等差偏移 = 该月末之后事件的折算金额之和（除权前收盘 × (1 − 因子比)）" do
+    stub_http
+    Service.refresh(@stock, mode: :full)
+
+    bars = @stock.stock_monthly_bars.order(:trade_date)
+    # 03-15 除权：除权前收盘 = 03-01 日线收盘 10.00，因子比 1/2 ⇒ D = 10 × (1 − 0.5) = 5.0
+    assert_equal BigDecimal("5.0"), bars.first.qfq_offset
+    assert_equal BigDecimal("5.0"), bars.second.qfq_offset
+    assert_equal BigDecimal("0.0"), bars.last.qfq_offset, "事件发生在 3 月内，不计入 3 月末之后的偏移"
+  end
+
+  test "无分红事件时偏移恒为 0，且不请求日线" do
+    stub_http(hfq_events: [{ "d" => "1900-01-01", "f" => "1.0" }], qfq_events: [{ "d" => "1900-01-01", "f" => "1.0" }])
+
+    Service.refresh(@stock, mode: :full)
+
+    assert_equal 0, Service.http_client.calls.count { |url| url.include?("scale=240") }
+    assert @stock.stock_monthly_bars.pluck(:qfq_offset).all?(&:zero?)
+  end
+
+  test "有分红事件但日线缺失时不写偏移，不污染 MACD 基准" do
+    stub_http(daily_body: nil)
+
+    Service.refresh(@stock, mode: :full)
+
+    assert_nil @stock.stock_monthly_bars.first.qfq_offset
+  end
+
+  test "backfill_qfq_offsets 只写偏移列，不改价格" do
+    stub_http
+    Service.refresh(@stock, mode: :full)
+
+    jan = @stock.stock_monthly_bars.find_by(trade_date: JAN)
+    jan.update!(qfq_offset: nil)
+    qfq_close_before = jan.qfq_close
+    hfq_close_before = jan.hfq_close
+
+    stub_http
+    result = Service.backfill_qfq_offsets(@stock)
+
+    jan.reload
+    refute result[:skipped]
+    assert_equal BigDecimal("5.0"), jan.qfq_offset
+    assert_equal qfq_close_before, jan.qfq_close
+    assert_equal hfq_close_before, jan.hfq_close
+  end
+
+  test "增量模式无新除权时，新增月份沿用库内最新偏移，不回落等比" do
+    stub_http(raw_body: raw_bars_body_for(%w[2024-01-31 2024-02-29 2024-03-29 2024-04-30]))
+    Service.refresh(@stock, mode: :full)
+    assert_equal BigDecimal("0.0"), @stock.stock_monthly_bars.find_by(trade_date: Date.new(2024, 4, 30)).qfq_offset
+
+    stub_http(raw_body: raw_bars_body_for(%w[2024-01-31 2024-02-29 2024-03-29 2024-04-30 2024-05-31]))
+    Service.refresh(@stock, mode: :incremental)
+
+    assert_equal 0, Service.http_client.calls.count { |url| url.include?("scale=240") },
+                 "无新除权时不应再请求日线"
+    may = @stock.stock_monthly_bars.find_by(trade_date: Date.new(2024, 5, 31))
+    assert_equal BigDecimal("0.0"), may.qfq_offset, "新增月份应沿用库内最新偏移"
+  end
+
+  # ====================================================
   # 除权事件月修正（2026-09-30 修复「月中除权」失真）
   # ====================================================
   test "全量模式：除权日落在月中时，事件月按逐日因子聚合而非月末单一因子" do

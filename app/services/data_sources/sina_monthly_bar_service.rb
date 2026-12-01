@@ -41,6 +41,8 @@ module DataSources
     FACTOR_SCALE = 10
     # 常数比值自检的相对误差容差
     RATIO_TOLERANCE = 1e-4
+    # 因子跳变判定容差：真实除权至少千分之几，远大于递推乘积的定点噪声
+    FACTOR_EPSILON = 1e-9
 
     # 北交所 920 代码段：2025 年起由 83xxxx/87xxxx 迁移而来。
     # 新浪月K（scale=7200）在新代码下只返回迁移日之后的月份，日线（scale=240）则回填了全历史，
@@ -98,7 +100,15 @@ module DataSources
         bars = build_bars(stock, raw_bars, qfq_factors, hfq_factors)
         return empty_result if bars.empty?
 
-        corrected_dates = correct_event_months(stock, bars, qfq_factors, hfq_factors, mode: mode, daily_bars: daily_bars)
+        corrected_dates, daily_bars = correct_event_months(
+          stock, bars, qfq_factors, hfq_factors, mode: mode, daily_bars: daily_bars
+        )
+        # 等差前复权偏移：仅在拿到日线（有新事件/全量/回补）时才能精确折算；
+        # 拿不到时保持库内已有偏移不动（增量模式），避免用近似值污染 MACD 递推基准
+        offsets_ready = apply_qfq_offsets(stock, bars, qfq_factors, daily_bars)
+        incremental_columns = INCREMENTAL_UPDATE_COLUMNS + (offsets_ready ? [:qfq_offset] : [])
+        full_columns = FULL_UPDATE_COLUMNS + (offsets_ready ? [:qfq_offset] : [])
+        event_columns = EVENT_MONTH_UPDATE_COLUMNS + (offsets_ready ? [:qfq_offset] : [])
 
         verify_constant_ratio(stock, bars)
         cleanup_stale_dates(stock, bars)
@@ -108,12 +118,14 @@ module DataSources
           stock.stock_monthly_bars.upsert_all(
             bars,
             unique_by: %i[stock_id trade_date],
-            update_only: INCREMENTAL_UPDATE_COLUMNS,
+            update_only: incremental_columns,
             record_timestamps: false
           )
           # 回补出来的历史行不在本次月K源序列内，单独按新基准重算前复权列
           rebased = rebase_qfq_rows(stock, bars, hfq_factors)
           if rebased.any?
+            # 回补段的行不在本次 payload 内、不带 qfq_offset（偏移已由 update_older_offsets 单独写），
+            # 故这里固定用不含 qfq_offset 的列集，避免把偏移覆盖成 NULL
             stock.stock_monthly_bars.upsert_all(
               rebased,
               unique_by: %i[stock_id trade_date],
@@ -127,7 +139,7 @@ module DataSources
             stock.stock_monthly_bars.upsert_all(
               corrected_bars,
               unique_by: %i[stock_id trade_date],
-              update_only: EVENT_MONTH_UPDATE_COLUMNS,
+              update_only: event_columns,
               record_timestamps: false
             )
           end
@@ -135,7 +147,7 @@ module DataSources
           stock.stock_monthly_bars.upsert_all(
             bars,
             unique_by: %i[stock_id trade_date],
-            update_only: FULL_UPDATE_COLUMNS,
+            update_only: full_columns,
             record_timestamps: false
           )
         end
@@ -337,10 +349,27 @@ module DataSources
             hfq_high: high && (high * hfq_factor).round(PRICE_SCALE),
             hfq_low: low && (low * hfq_factor).round(PRICE_SCALE),
             hfq_factor: hfq_factor.round(FACTOR_SCALE),
+            qfq_offset: nil,
             created_at: now,
             updated_at: now
           }
         end
+      end
+
+      # 回填等差偏移：只写 qfq_offset，不改任何价格列。
+      # 返回 { total:, updated:, skipped: }；skipped=true 表示因子/日线缺失，未写入
+      def backfill_qfq_offsets(stock)
+        dates = stock.stock_monthly_bars.order(:trade_date).pluck(:trade_date)
+        return { total: 0, updated: 0, skipped: true } if dates.empty?
+
+        qfq_factors = SinaAdjFactorService.fetch_qfq(stock.symbol)
+        return { total: dates.size, updated: 0, skipped: true } if qfq_factors.empty?
+
+        events = dividend_events(qfq_factors, fetch_daily_bars(stock.symbol), symbol: stock.symbol)
+        return { total: dates.size, updated: 0, skipped: true } if events.nil?
+
+        write_offsets(stock, offsets_by_date(dates, events))
+        { total: dates.size, updated: dates.size, skipped: false }
       end
 
       private
@@ -397,15 +426,16 @@ module DataSources
       #   请求失败时保持单因子值降级落库，下一轮增量会因「仍是旧算法值」被重新识别修正，
       #   具备自愈能力。
       #
-      # 返回本轮实际修正过的 trade_date 数组。
-      # daily_bars 为调用方已抓取的日线（BJ920 历史回补时复用），避免同一只股票重复请求
+      # 返回 [本轮实际修正过的 trade_date 数组, 本轮所依赖的日线（可能为 nil/空）]。
+      # daily_bars 为调用方已抓取的日线（BJ920 历史回补时复用），避免同一只股票重复请求；
+      # 返回值继续向后传，供等差偏移（qfq_offset）复用同一份日线，不多发请求
       def correct_event_months(stock, bars, qfq_factors, hfq_factors, mode:, daily_bars: nil)
         event_dates = qfq_factors.map { |f| f[:date] }.reject { |d| d.year < 1970 } # 剔除 1900 哨兵
         affected = bars.select do |bar|
           month_begin = bar[:trade_date].beginning_of_month
           event_dates.any? { |d| d >= month_begin && d <= bar[:trade_date] }
         end
-        return [] if affected.empty?
+        return [[], daily_bars] if affected.empty?
 
         pending =
           if mode == :incremental
@@ -413,7 +443,7 @@ module DataSources
           else
             affected
           end
-        return [] if pending.empty?
+        return [[], daily_bars] if pending.empty?
 
         daily =
           if daily_bars
@@ -428,7 +458,7 @@ module DataSources
           end
         if daily.empty?
           Rails.logger.warn "[SinaMonthlyBar] #{stock.symbol} 日线缺失，事件月暂按单因子落库，下次增量自动重试"
-          return []
+          return [[], daily]
         end
 
         # 覆盖断言：日线起点晚于最早待修正事件月月初、且该月并非该股最早月份时，
@@ -439,7 +469,7 @@ module DataSources
         if daily.first[:date] > earliest_begin && earliest_begin > first_month_begin
           Rails.logger.error "[SinaMonthlyBar] #{stock.symbol} 日线起于 #{daily.first[:date]}，" \
                              "覆盖不住最早事件月 #{earliest_begin}，本轮跳过修正"
-          return []
+          return [[], daily]
         end
 
         corrected_dates = []
@@ -451,7 +481,7 @@ module DataSources
           apply_event_month_correction(bar, month_days, qfq_factors, hfq_factors)
           corrected_dates << bar[:trade_date]
         end
-        corrected_dates
+        [corrected_dates, daily]
       end
 
       # 增量模式的事件月分流：
@@ -506,6 +536,118 @@ module DataSources
       # 取「因子事件日 <= 指定日期」中最新的一条（日线逐日取因子；事件条数很小，反向线性查找即可）
       def factor_on(factors, date)
         factors.reverse_each.find { |f| f[:date] <= date }&.fetch(:factor) || BigDecimal(1)
+      end
+
+      # ── 等差前复权偏移（qfq_offset）──
+      #
+      # 本站月K按新浪因子链做等比前复权，而东方财富/同花顺/腾讯用等差（减法）复权：
+      #   等差前复权价 = 不复权价 − 该月末之后所有分红/送转折算金额之和
+      # 两者在历史区间可差 20~30%，会让月K MACD 的临界月份红绿翻转（实测 6.5% 的股票受影响）。
+      # MACD 递推改用等差序列后与用户软件同色，K 线仍展示等比价格。
+      #
+      # 单个事件的折算金额（与等差复权定义一致，已用 SH600803 逐月对账东财，误差 0.000）：
+      #   D = 除权前一交易日收盘价 × (1 − 事件后因子 ÷ 事件前因子)
+
+      # 把偏移写入 bars（payload 行）并同步 payload 之外的历史行；
+      # 返回是否成功（有事件但日线缺失时无法精确折算，保持库内原值）
+      def apply_qfq_offsets(stock, bars, qfq_factors, daily_bars)
+        return false if bars.empty?
+
+        events = dividend_events(qfq_factors, daily_bars, symbol: stock.symbol)
+        if events.nil?
+          carry_forward_offsets(stock, bars, qfq_factors)
+          return false
+        end
+
+        offsets = offsets_by_date(bars.map { |bar| bar[:trade_date] }, events)
+        bars.each { |bar| bar[:qfq_offset] = offsets[bar[:trade_date]] }
+
+        update_older_offsets(stock, bars.first[:trade_date], events)
+        true
+      end
+
+      # 日线未抓取（本期没有新除权、无需请求）时，新增的尾部月份沿用库内最新一行偏移（通常为 0）。
+      # 若因子链存在库内尚未消化的新事件，则不做，等下一轮日线修正，避免写入错误偏移
+      def carry_forward_offsets(stock, bars, qfq_factors)
+        latest_event = qfq_factors.reject { |f| f[:date].year < 1970 }.last&.dig(:date)
+        return if latest_event.nil?
+
+        stored = stock.stock_monthly_bars.order(:trade_date).last
+        return if stored.nil? || stored.qfq_offset.nil?
+        return if latest_event > stored.trade_date
+
+        bars.each do |bar|
+          next unless bar[:trade_date] > stored.trade_date
+          next unless bar[:qfq_offset].nil?
+
+          bar[:qfq_offset] = stored.qfq_offset
+        end
+      end
+
+      # 事件金额列表；无事件返回 []，有事件但日线缺失/取不到除权前收盘返回 nil（调用方据此跳过写入）
+      def dividend_events(qfq_factors, daily_bars, symbol: nil)
+        return [] if qfq_factors.size < 2
+
+        pairs = qfq_factors.each_cons(2).select do |previous, current|
+          current[:date].year >= 1970 &&
+            (current[:factor].to_d / previous[:factor].to_d - 1).abs > FACTOR_EPSILON
+        end
+        return [] if pairs.empty?
+        return nil if daily_bars.blank?
+
+        pairs.filter_map do |previous, current|
+          base = close_before(daily_bars, current[:date])
+          if base.nil?
+            # 事件早于日线起点（如北交所迁移股上市前的新三板期分红）：折算金额无从取得，
+            # 整只跳过偏移，避免写入少算的错值；页面回落等比口径，用日志暴露以便人工复核
+            Rails.logger.warn "[SinaMonthlyBar] #{symbol} 除权事件 #{current[:date]} 早于日线起点，跳过等差偏移"
+            return nil
+          end
+
+          { date: current[:date], amount: base * (1 - current[:factor].to_d / previous[:factor].to_d) }
+        end
+      end
+
+      # 倒序累加：{ trade_date => 该月末之后所有事件的累计折算金额 }
+      def offsets_by_date(dates, events)
+        offset = BigDecimal(0)
+        cursor = events.size - 1
+        dates.sort.reverse.each_with_object({}) do |date, result|
+          while cursor >= 0 && events[cursor][:date] > date
+            offset += events[cursor][:amount]
+            cursor -= 1
+          end
+          result[date] = offset.round(PRICE_SCALE)
+        end
+      end
+
+      # 除权日前一交易日收盘价（daily_bars 按日期升序）
+      def close_before(daily_bars, date)
+        index = daily_bars.bsearch_index { |row| row[:date] >= date }
+        return daily_bars.last[:close].to_d if index.nil?
+        return nil if index.zero?
+
+        daily_bars[index - 1][:close].to_d
+      end
+
+      # payload 之外的历史行（北交所 920 回补段）不在本次月K序列内，按偏移分段批量更新
+      def update_older_offsets(stock, earliest_date, events)
+        older_dates = stock.stock_monthly_bars
+          .where(trade_date: ...earliest_date)
+          .order(:trade_date)
+          .pluck(:trade_date)
+        return if older_dates.empty?
+
+        write_offsets(stock, offsets_by_date(older_dates, events))
+      end
+
+      # 按偏移取值分组批量落库（同一偏移的行合并成一条 UPDATE）
+      def write_offsets(stock, offsets)
+        offsets.group_by { |_date, value| value }.each do |value, pairs|
+          stock.stock_monthly_bars
+               .where(trade_date: pairs.map(&:first))
+               .update_all(qfq_offset: value, updated_at: Time.current)
+        end
       end
 
       # 清理与本次抓取结果「同月但日期不同」的旧行：

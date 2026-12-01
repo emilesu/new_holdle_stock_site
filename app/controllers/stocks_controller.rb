@@ -156,7 +156,8 @@ class StocksController < ApplicationController
       # 缓存键必须带 range 与 adj，否则切换区间/复权会命中另一口径的缓存；
       # 数据版本必须取月K自身 —— 月K写入不 touch stocks，若用 stocks.updated_at 会导致
       # 「先访问页面缓存了空结果 → 之后抓取入库 → 最长 12 小时仍返回空」
-      [@stock, :monthly_trend, :v2, range, adj, monthly_bars_version(@stock)],
+      # v3：MACD 前复权由等比改为等差（与东财同口径），旧缓存数值口径不同，必须换键
+      [@stock, :monthly_trend, :v3, range, adj, monthly_bars_version(@stock)],
       expires_in: MONTHLY_TREND_CACHE_EXPIRES_IN
     ) do
       fetch_monthly_trend(@stock, range, adj)
@@ -612,7 +613,8 @@ class StocksController < ApplicationController
   end
 
   # 月K三联图数据
-  # 关键点：MACD 以后复权为递推基准，且必须用「库内全部历史」算完再按区间切片（预热不足会失真）
+  # 关键点：MACD 必须用「库内全部历史」算完再按区间切片（预热不足会失真）。
+  # 前复权用等差（减法）口径，与东方财富/同花顺/腾讯一致；后复权保持等比。
   def fetch_monthly_trend(stock, range, adj)
     all_bars = stock.stock_monthly_bars.chronological.to_a
     if all_bars.empty?
@@ -623,14 +625,11 @@ class StocksController < ApplicationController
         bars: [],
         macd: [],
         roe: [],
-        meta: { adj: adj, total_bars: 0, returned_bars: 0, warmup_bars: 0 }
+        meta: { adj: adj, total_bars: 0, returned_bars: 0, warmup_bars: 0, macd_basis: nil }
       }
     end
 
-    macd = compute_macd(all_bars.map { |bar| bar.hfq_close.to_f })
-    # 后复权序列 ÷ 最后一期后复权因子 = 前复权序列（EMA 为线性算子 ⇒ MACD 同为常数倍，只跑一次递推）
-    hfq_last = all_bars.map(&:hfq_factor).compact.max || BigDecimal(1)
-    scale = adj == "hfq" ? 1.0 : 1.0 / hfq_last.to_f
+    macd, macd_basis = compute_trend_macd(all_bars, adj)
 
     start_index = range == "all" ? 0 : [all_bars.size - MONTHLY_RANGE_LIMIT, 0].max
     sliced_bars = all_bars[start_index..] || []
@@ -645,9 +644,9 @@ class StocksController < ApplicationController
         index = start_index + offset
         {
           t: bar.trade_date.iso8601,
-          dif: (macd[:dif][index] * scale).round(MACD_ROUND),
-          dea: (macd[:dea][index] * scale).round(MACD_ROUND),
-          hist: (macd[:hist][index] * scale).round(MACD_ROUND)
+          dif: macd[:dif][index].round(MACD_ROUND),
+          dea: macd[:dea][index].round(MACD_ROUND),
+          hist: macd[:hist][index].round(MACD_ROUND)
         }
       end,
       roe: sliced_roe,
@@ -655,9 +654,35 @@ class StocksController < ApplicationController
         adj: adj,
         total_bars: all_bars.size,
         returned_bars: sliced_bars.size,
-        warmup_bars: start_index
+        warmup_bars: start_index,
+        macd_basis: macd_basis
       }
     }
+  end
+
+  # MACD 递推序列按复权模式选择：
+  #   hfq        —— 后复权等比序列（与改造前一致）
+  #   equal_diff —— 等差前复权：不复权收盘 − 累计分红偏移（东财/同花顺口径）
+  #   ratio_fallback —— 偏移尚未回填完成时退回等比，保证页面不空窗
+  def compute_trend_macd(bars, adj)
+    return [compute_macd(bars.map { |bar| bar.hfq_close.to_f }), "hfq"] if adj == "hfq"
+
+    if bars.all? { |bar| !bar.qfq_offset.nil? }
+      return [compute_macd(bars.map { |bar| bar.close.to_f - bar.qfq_offset.to_f }), "equal_diff"]
+    end
+
+    # 过渡期兜底：等比的 EMA 是线性算子，后复权序列乘常数即可还原前复权口径
+    macd = compute_macd(bars.map { |bar| bar.hfq_close.to_f })
+    hfq_last = bars.map(&:hfq_factor).compact.max || BigDecimal(1)
+    scale = 1.0 / hfq_last.to_f
+    [
+      {
+        dif: macd[:dif].map { |value| value * scale },
+        dea: macd[:dea].map { |value| value * scale },
+        hist: macd[:hist].map { |value| value * scale }
+      },
+      "ratio_fallback"
+    ]
   end
 
   # MACD(12/26/9)：DIF = EMA12 − EMA26，DEA = EMA9(DIF)，hist = 2 × (DIF − DEA)

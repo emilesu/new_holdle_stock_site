@@ -13,13 +13,23 @@ class WindowWatchMonthlySparklineTest < ActiveSupport::TestCase
     @stock = Stock.find_by!(symbol: "SH601985")
   end
 
-  test "末根柱恒取快照 hist（对账条款），其余取月K库递推值" do
+  test "判定月优先取月K库递推值（与其余柱同口径），不再固定取快照" do
     give_bars(%w[2026-05 2026-06 2026-07 2026-08 2026-09 2026-10])
     res = spark
     assert_equal 6, res.values.size
-    assert_in_delta @row.hist.to_f, res.values.last, 1e-9
     refute_predicate res, :lagged
     refute_nil res.values[4] # 2026-09 由库内递推
+    refute_in_delta @row.hist.to_f, res.values.last, 1e-9
+    assert_in_delta hist_series([10, 11, 12, 13, 14, 15]).last, res.values.last, 1e-9
+  end
+
+  test "有 qfq_offset 时按等差前复权序列递推（不复权收盘 − 偏移）" do
+    give_bars(%w[2026-05 2026-06 2026-07 2026-08 2026-09 2026-10], adjusted: true)
+    res = spark
+
+    # 末两月偏移 5：序列 = 10,11,12,13,9,10
+    expected = hist_series([10, 11, 12, 13, 9, 10]).last
+    assert_in_delta expected, res.values.last, 1e-9
   end
 
   test "库缺判定月：lagged=true、cutoff=库内最新月，末柱仍以快照补" do
@@ -53,7 +63,8 @@ class WindowWatchMonthlySparklineTest < ActiveSupport::TestCase
     give_bars(%w[2015-12 2026-09 2026-10])
     res = spark
     refute_predicate res, :lagged
-    assert_in_delta @row.hist.to_f, res.values.last, 1e-9
+    refute_nil res.values.last
+    refute_in_delta @row.hist.to_f, res.values.last, 1e-9
     refute_nil res.values[4]
   end
 
@@ -67,11 +78,33 @@ class WindowWatchMonthlySparklineTest < ActiveSupport::TestCase
     WindowWatch::MonthlySparkline.call([@row], snapshot_month: @snapshot.month)["sh601985"]
   end
 
-  def give_bars(months)
+  # adjusted=false：只写后复权列（模拟 qfq_offset 未回填），走等比回落分支
+  # adjusted=true：补写不复权收盘与等差偏移，走等差分支（末两月偏移 5）
+  def give_bars(months, adjusted: false)
     months.each_with_index do |m, i|
       y, mo = m.split("-").map(&:to_i)
-      @stock.stock_monthly_bars.create!(market: "CN", trade_date: Date.new(y, mo, -1),
-                                        hfq_close: 10 + i, hfq_factor: 1)
+      close = 10 + i
+      attrs = { market: "CN", trade_date: Date.new(y, mo, -1), hfq_close: close, hfq_factor: 1 }
+      if adjusted
+        attrs[:close] = close
+        attrs[:qfq_offset] = i >= months.size - 2 ? 5 : 0
+      end
+      @stock.stock_monthly_bars.create!(attrs)
+    end
+  end
+
+  def hist_series(closes)
+    fast = ema(closes, 12)
+    slow = ema(closes, 26)
+    dif = fast.zip(slow).map { |a, b| a - b }
+    dea = ema(dif, 9)
+    dif.zip(dea).map { |d, e| 2 * (d - e) }
+  end
+
+  def ema(values, period)
+    alpha = 2.0 / (period + 1)
+    values.each_with_object([]) do |value, out|
+      out << (out.empty? ? value : alpha * value + (1 - alpha) * out.last)
     end
   end
 end
