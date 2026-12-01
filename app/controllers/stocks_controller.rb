@@ -157,7 +157,8 @@ class StocksController < ApplicationController
       # 数据版本必须取月K自身 —— 月K写入不 touch stocks，若用 stocks.updated_at 会导致
       # 「先访问页面缓存了空结果 → 之后抓取入库 → 最长 12 小时仍返回空」
       # v3：MACD 前复权由等比改为等差（与东财同口径），旧缓存数值口径不同，必须换键
-      [@stock, :monthly_trend, :v3, range, adj, monthly_bars_version(@stock)],
+      # v4：MACD 后复权也改用等差序列（与前复权完全相同），旧的后复权缓存必须作废
+      [@stock, :monthly_trend, :v4, range, adj, monthly_bars_version(@stock)],
       expires_in: MONTHLY_TREND_CACHE_EXPIRES_IN
     ) do
       fetch_monthly_trend(@stock, range, adj)
@@ -663,9 +664,9 @@ class StocksController < ApplicationController
 
   # MACD 递推序列：
   #   equal_diff —— 等差前复权（不复权收盘 − 累计分红偏移），东财/同花顺口径。
-  #                 前/后复权共用同一序列：等差后复权 = 等差前复权 + 常数，而 EMA 对常数平移不变，
-  #                 故两种复权视图的 MACD 完全相同，切换复权时红绿不会变化（与东财行为一致）。
-  #   hfq / ratio_fallback —— 偏移尚未回填完成时的过渡兜底，沿用改造前口径
+  #                 偏移回填完成后前/后复权共用同一序列：等差后复权 = 等差前复权 + 常数，
+  #                 而 EMA 对常数平移不变，故两种复权视图的 MACD 完全相同，切换复权时红绿不会变化
+  #   hfq / ratio_fallback —— 偏移尚未回填完成时的过渡兜底，沿用改造前口径（两视图不保证一致）
   def compute_trend_macd(bars, adj)
     if bars.all? { |bar| !bar.qfq_offset.nil? }
       return [compute_macd(bars.map { |bar| bar.close.to_f - bar.qfq_offset.to_f }), "equal_diff"]
