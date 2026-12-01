@@ -406,8 +406,10 @@ class WindowWatchControllerTest < ActionDispatch::IntegrationTest
   end
 
   # 提取计数条卡片内各档数字（①②③④主计数 + 红/绿柱收敛子计数）为哈希，用于会员/非会员同口径断言
+  # 计数条是扁平 div（内部只有 span/link），按「含①开窗观察的 hl-card」定位，
+  # 不依赖 flex-wrap 等排版类名（2026-11-28 改为单行横向滚动后类名已变）
   def ww_count_bar_numbers(body)
-    bar = body[/<div class="hl-card px-4 py-3 flex flex-wrap.*?<\/div>/m, 0].to_s
+    bar = body.scan(/<div class="hl-card[^"]*"[^>]*>.*?<\/div>/m).find { |chunk| chunk.include?("①开窗观察") }.to_s
     counts = {}
     ["①开窗观察", "②形成中", "③状态A·暂不开窗", "④持仓管理"].each do |label|
       value = bar[/#{Regexp.escape(label)}\s*<span[^>]*>(\d+)<\/span>/, 1]
