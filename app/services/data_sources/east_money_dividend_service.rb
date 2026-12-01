@@ -44,7 +44,16 @@ module DataSources
           return nil
         end
 
-        parse(JSON.parse(request(url(code))))
+        first = JSON.parse(request(url(code, 1)))
+        pages = first.dig("result", "pages").to_i
+        rows = Array(first.dig("result", "data"))
+        # 单股记录通常 <40 条（一页取满），分页兜底防止数据源调整后静默截断
+        (2..pages).each do |page|
+          body = JSON.parse(request(url(code, page)))
+          rows.concat(Array(body.dig("result", "data")))
+        end
+
+        parse(rows)
       rescue JSON::ParserError => e
         Rails.logger.error "[EastMoneyDividend] #{symbol} 解析失败：#{e.message}"
         nil
@@ -55,15 +64,14 @@ module DataSources
 
       private
 
-      def url(code)
+      def url(code, page)
         filter = CGI.escape(%[(SECURITY_CODE="#{code}")])
         "#{BASE_URL}?reportName=#{REPORT_NAME}&columns=ALL&filter=#{filter}" \
-          "&pageNumber=1&pageSize=#{PAGE_SIZE}&sortColumns=REPORT_DATE&sortTypes=-1"
+          "&pageNumber=#{page}&pageSize=#{PAGE_SIZE}&sortColumns=REPORT_DATE&sortTypes=-1"
       end
 
       # 东财字段口径：派息、送股、转增均为「每 10 股」，统一折算为每股
-      def parse(body)
-        rows = body.dig("result", "data")
+      def parse(rows)
         return nil unless rows.is_a?(Array)
 
         events = rows.filter_map do |row|

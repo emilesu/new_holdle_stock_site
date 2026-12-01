@@ -377,10 +377,16 @@ module DataSources
         qfq_factors = SinaAdjFactorService.fetch_qfq(stock.symbol)
         return { total: dates.size, updated: 0, skipped: true } if qfq_factors.empty?
 
-        events = qfq_macd_events(
-          qfq_factors, EastMoneyDividendService.fetch(stock.symbol), fetch_daily_bars(stock.symbol),
-          symbol: stock.symbol
-        )
+        # 无除权事件时不需要分红与日线（直接写 scale=1/base=0），避免全量回填白抓历史日线
+        events =
+          if factor_events?(qfq_factors)
+            qfq_macd_events(
+              qfq_factors, EastMoneyDividendService.fetch(stock.symbol), safe_daily_bars(stock.symbol),
+              symbol: stock.symbol
+            )
+          else
+            []
+          end
         return { total: dates.size, updated: 0, skipped: true } if events.nil?
 
         write_qfq_macd(stock, qfq_macd_params(dates, events))
@@ -570,11 +576,7 @@ module DataSources
         return false if bars.empty?
 
         # 只有存在除权事件时才需要日线（取除权前收盘），无事件标的零额外请求
-        has_events = qfq_factors.each_cons(2).any? do |previous, current|
-          current[:date].year >= 1970 &&
-            (current[:factor].to_d / previous[:factor].to_d - 1).abs > FACTOR_EPSILON
-        end
-        daily_bars ||= fetch_daily_bars(stock.symbol) if has_events
+        daily_bars ||= safe_daily_bars(stock.symbol) if factor_events?(qfq_factors)
         events = qfq_macd_events(qfq_factors, dividends, daily_bars, symbol: stock.symbol)
         return false if events.nil?
 
@@ -658,6 +660,22 @@ module DataSources
         end
         dividends.each_with_index { |dividend, i| events << dividend unless used[i] }
         events.sort_by { |event| event[:date] }
+      end
+
+      # 因子链里是否存在真实除权事件（1900 哨兵与零跳变不算）
+      def factor_events?(qfq_factors)
+        qfq_factors.each_cons(2).any? do |previous, current|
+          current[:date].year >= 1970 &&
+            (current[:factor].to_d / previous[:factor].to_d - 1).abs > FACTOR_EPSILON
+        end
+      end
+
+      # 日线抓取失败不中断主流程：返回空数组，调用方按「数据缺失」跳过本只（回填可继续跑完）
+      def safe_daily_bars(symbol)
+        fetch_daily_bars(symbol)
+      rescue StandardError => e
+        Rails.logger.error "[SinaMonthlyBar] #{symbol} 日线抓取失败：#{e.message}"
+        []
       end
 
       # 除权日前一交易日收盘价（daily_bars 按日期升序）

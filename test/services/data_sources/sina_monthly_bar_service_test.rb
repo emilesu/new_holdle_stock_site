@@ -205,6 +205,25 @@ class SinaMonthlyBarServiceTest < ActiveSupport::TestCase
     assert_equal BigDecimal("0.0"), jan.qfq_macd_base
   end
 
+  test "无除权事件时回填不抓分红与日线" do
+    no_event_factors = {
+      hfq_events: [{ "d" => "1900-01-01", "f" => "1.0" }],
+      qfq_events: [{ "d" => "1900-01-01", "f" => "1.0" }],
+      dividend_events: []
+    }
+    stub_http(**no_event_factors)
+    Service.refresh(@stock, mode: :full)
+
+    stub_http(**no_event_factors)
+    result = Service.backfill_qfq_macd(@stock)
+
+    refute result[:skipped]
+    assert_equal 0, Service.http_client.calls.count { |url| url.include?("scale=240") }, "无事件不应抓日线"
+    assert_equal 0, DividendService.http_client.calls.count { |url| url.include?("RPT_SHAREBONUS_DET") },
+                 "无事件不应抓分红"
+    assert @stock.stock_monthly_bars.pluck(:qfq_macd_scale).all? { |value| value == BigDecimal(1) }
+  end
+
   test "backfill_qfq_macd 只写参数列，不改价格" do
     stub_http
     Service.refresh(@stock, mode: :full)
