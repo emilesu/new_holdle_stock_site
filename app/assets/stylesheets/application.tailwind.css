@@ -36,7 +36,12 @@
   --spacing-hl-container: 1200px;
   --spacing-hl-narrow: 880px;
   --spacing-hl-hero: 88px;
-  /* sticky 导航栏占位高度（60px 内容 + 1px 底边框 + 3px 余量），锚点定位与悬浮组件共用 */
+  /* fixed 导航栏占位高度单一来源（ERB h-15 内容 60px + 1px 底边框 = 61px）：
+     body.hl-nav-fixed 的 padding-top 引用本 Token；改导航栏高度时须同步改 ERB 的 h-15 */
+  --spacing-hl-nav-bar: 61px;
+  /* 锚点定位与悬浮组件共用偏移 = 导航栏占位高度 61px + 3px 视觉余量；
+     必须保持字面量（profile_toc_controller.js 用 parseInt 读取，不能写 calc），
+     修改 --spacing-hl-nav-bar 时同步改这里 */
   --spacing-hl-nav: 64px;
 
   --spacing-20: 5rem;
@@ -445,10 +450,13 @@
   }
 
   /* ==================== 顶部导航栏 ==================== */
-  /* Apple globalnav 同款磨砂玻璃：
+  /* Apple globalnav 同款磨砂玻璃 + 固定吸顶：
      - 半透明底 + backdrop-filter（blur 20px / saturate 180%，参数对齐苹果官网）
-     - backdrop-filter 会强制导航栏提升为独立合成层，sticky 跟随滚动改由 GPU
-       合成器处理，修复快速滚动时"跟着拉下来再回弹"的主线程滞后问题
+     - 定位用 fixed（ERB 挂 fixed top-0），不用 sticky：sticky 属于文档滚动
+       内容，滚到顶部越界（overscroll 橡皮筋）时会被文档整体带下来再回弹；
+       fixed 相对视口定位，越界弹跳时纹丝不动（苹果 #globalnav 即 absolute/
+       fixed 方案，非 sticky）
+     - nav 脱离文档流后由 body.hl-nav-fixed 补 61px 顶部内边距占位
      - 注意：ERB 上不得再挂 bg-white 等工具类，utilities 层会覆盖本处背景 */
   .hl-nav {
     background: rgba(255, 255, 255, 0.75);
@@ -460,6 +468,11 @@
     .hl-nav {
       background: #ffffff;
     }
+  }
+  /* fixed 导航栏脱离文档流，由 body 补占位高度（单一来源见 --spacing-hl-nav-bar）；
+     仅前台布局 application.html.erb 挂此类，admin 布局不受影响 */
+  body.hl-nav-fixed {
+    padding-top: var(--spacing-hl-nav-bar);
   }
   .hl-nav-logo {
     font-size: 15px;
