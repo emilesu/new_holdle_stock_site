@@ -47,6 +47,7 @@ class StocksController < ApplicationController
         name: stock.name,
         market: stock.market,
         market_label: market_label,
+        board: stock.cn_board,
         url: stock_path(stock)
       }
     end

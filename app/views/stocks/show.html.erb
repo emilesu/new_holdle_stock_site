@@ -23,6 +23,7 @@
                 <% else %>
                   <%= @stock.name.presence || '未命名股票' %>
                 <% end %>
+                <%= board_badge(@stock) %>
               </h1>
               <div class="flex items-center space-x-2 mt-2">
                 <span class="text-muted-2 text-hl-13 font-mono"><%= @stock.symbol.presence || 'N/A' %></span>

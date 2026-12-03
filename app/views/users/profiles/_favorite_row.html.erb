@@ -12,9 +12,11 @@
   <div class="flex items-center gap-3 min-w-0">
     <span class="hl-tag shrink-0 font-mono"><%= stock.symbol %></span>
     <div class="min-w-0">
-      <span class="block text-hl-13 font-medium text-ink truncate">
-        <%= stock.display_name_for_comparison %>
-      </span>
+      <%# flex 容器：名称 truncate 与板块徽章同行排列（徽章 shrink-0 不被截断） %>
+      <div class="flex items-center min-w-0">
+        <span class="text-hl-13 font-medium text-ink truncate"><%= stock.display_name_for_comparison %></span>
+        <%= board_badge(stock) %>
+      </div>
       <div class="mt-0.5 flex items-center gap-2 text-hl-11 text-muted-3">
         <span class="inline-flex px-1.5 py-0.5 rounded text-hl-11 shrink-0 <%= market_badge_class(stock.market) %>"><%= market_label(stock.market) %></span>
         <span class="truncate"><%= stock.sector.presence || stock.industry.presence || "—" %></span>

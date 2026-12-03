@@ -36,6 +36,7 @@
                   <%= link_to stock_path(stock), target: '_blank', rel: 'noopener', class: 'text-ink font-medium hover:text-link lg:truncate' do %>
                     <%= display_name.call(stock) %>
                   <% end %>
+                  <%= board_badge(stock) %>
                   <span class="text-hl-11 text-muted-3 ml-1.5 font-mono shrink-0"><%= stock.symbol %></span>
                   <%# 次新股标记：无文字小图标，悬停/读屏显示注释；data-screener-no-open 阻止点击图标误触发整行跳转 %>
                   <% if stock.new_listing? %>

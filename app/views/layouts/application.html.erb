@@ -146,6 +146,13 @@
             noResults.classList.add('hidden');
             suggestionsBox.classList.remove('hidden');
 
+            // 板块徽章映射（与 ApplicationHelper::BOARD_BADGE_META 同口径，前端渲染需保持一致）
+            var boardMeta = {
+              star:    { ch: '科', label: '科创板', cls: 'border-blue-200 text-blue-600' },
+              chinext: { ch: '创', label: '创业板', cls: 'border-orange-200 text-orange-600' },
+              bse:     { ch: '北', label: '北交所', cls: 'border-purple-200 text-purple-600' }
+            };
+
             suggestionsList.innerHTML = results.map(function(stock, index) {
               var marketClass = stock.market === 'CN'
                 ? 'bg-green-100 text-green-700'
@@ -153,13 +160,21 @@
                 ? 'bg-amber-100 text-amber-700'
                 : 'bg-blue-100 text-blue-700';
 
+              var bm = stock.board ? boardMeta[stock.board] : null;
+              var boardBadge = bm
+                ? '<span class="px-1 py-px text-hl-11 font-medium leading-none rounded border whitespace-nowrap ' + bm.cls + '" title="' + bm.label + '">' + bm.ch + '</span>'
+                : '';
+
               return '<div class="suggestion-item px-4 py-3 hover:bg-gray-50 cursor-pointer transition-colors" data-index="' + index + '" data-url="' + stock.url + '" data-symbol="' + stock.symbol + '">' +
                 '<div class="flex items-center justify-between">' +
                   '<div class="flex items-center space-x-3">' +
                     '<span class="px-2 py-0.5 text-xs font-medium rounded whitespace-nowrap ' + marketClass + '">' + stock.market_label + '</span>' +
                     '<span class="font-mono text-sm font-medium text-gray-800">' + stock.symbol + '</span>' +
                   '</div>' +
-                  '<span class="text-sm text-gray-600 truncate max-w-[200px]" title="' + stock.name + '">' + stock.name + '</span>' +
+                  '<div class="flex items-center space-x-1">' +
+                    '<span class="text-sm text-gray-600 truncate max-w-[200px]" title="' + stock.name + '">' + stock.name + '</span>' +
+                    boardBadge +
+                  '</div>' +
                 '</div>' +
               '</div>';
             }).join('');

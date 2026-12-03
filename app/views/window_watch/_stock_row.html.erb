@@ -14,6 +14,8 @@
       <%= link_to display_name, (stk ? stock_path(stk) : stock_path(row.code.upcase)),
             target: "_blank", rel: "noopener",
             class: "text-hl-14 font-medium text-ink hover:text-link" %>
+      <%# 板块徽章：财务库 join 命中走 Stock 判定，未命中直接按快照 code（sh600519）派生 %>
+      <%= stk ? board_badge(stk) : board_badge_tag(Stock.cn_board_for(row.code)) %>
       <span class="text-hl-12 text-muted-3 font-mono"><%= row.symbol %></span>
       <% if stk && @favorite_stock_ids.include?(stk.id) %>
         <span class="inline-flex cursor-help <%= market_star_class(stk.market) %>" title="已收藏"

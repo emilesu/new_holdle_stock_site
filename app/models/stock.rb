@@ -79,6 +79,26 @@ class Stock < ApplicationRecord
     listing_date.present? && listing_date <= Date.current && listing_date >= (Date.current - 3.years)
   end
 
+  # A股板块 key（纯代码前缀派生，仅用于名称后展示徽章，不落库）：
+  # "star"=科创板（SH688/689，689 为科创板 CDR 同归科）/ "chinext"=创业板（SZ300/301/302）/ "bse"=北交所（BJ 前缀）
+  def cn_board
+    return nil unless market == "CN"
+    self.class.cn_board_for(symbol)
+  end
+
+  # 代码字符串 → 板块 key：兼容 Stock#symbol 的 "SH600519" 与开窗观察快照的 "600519.SH"/"sh600519" 两种格式
+  def self.cn_board_for(raw)
+    s = raw.to_s.upcase
+    m = s.match(/\A(SH|SZ|BJ)(\d{6})\z/) || s.match(/\A(\d{6})\.(SH|SZ|BJ)\z/)
+    return nil unless m
+    exchange, code = m[1].match?(/\d/) ? [m[2], m[1]] : [m[1], m[2]]
+    case exchange
+    when "SH" then "star" if code.start_with?("688", "689")
+    when "SZ" then "chinext" if code.start_with?("300", "301", "302")
+    when "BJ" then "bse"
+    end
+  end
+
   # 排除次新股的查询口径（与 new_listing? 一致）：
   # listing_date 为空的股票无法判定上市时长，视为非次新保留
   scope :excluding_new_listings, -> {

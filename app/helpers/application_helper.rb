@@ -227,6 +227,27 @@ module ApplicationHelper
     end
   end
 
+  # A股板块徽章元数据（单字 + 悬停全称 + 板块色）：
+  # 科创=蓝 / 创业=橙 / 北交所=紫红，描边低饱和风格，视觉权重低于市场实心徽章
+  BOARD_BADGE_META = {
+    "star"    => { char: "科", label: "科创板", css: "border-blue-200 text-blue-600" },
+    "chinext" => { char: "创", label: "创业板", css: "border-orange-200 text-orange-600" },
+    "bse"     => { char: "北", label: "北交所", css: "border-purple-200 text-purple-600" }
+  }.freeze
+
+  # 按板块 key 渲染徽章；主板/港股/美股（key 为 nil）返回空串
+  def board_badge_tag(board)
+    meta = BOARD_BADGE_META[board]
+    return "".html_safe unless meta
+    tag.span meta[:char], title: meta[:label],
+             class: "ml-1 inline-flex items-center justify-center px-1 py-px text-hl-11 font-medium leading-none rounded border align-middle shrink-0 #{meta[:css]}"
+  end
+
+  # 股票名称后的板块徽章（Stock 版）：列表/详情/搜索/对比栏全站统一入口
+  def board_badge(stock)
+    board_badge_tag(stock&.cn_board)
+  end
+
   # 金字塔警示标签的紧凑文字颜色（对比栏窄栏使用，按严重程度区分）
   def pyramid_tag_text_class(tag)
     case tag
