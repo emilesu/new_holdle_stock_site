@@ -445,8 +445,21 @@
   }
 
   /* ==================== 顶部导航栏 ==================== */
+  /* Apple globalnav 同款磨砂玻璃：
+     - 半透明底 + backdrop-filter（blur 20px / saturate 180%，参数对齐苹果官网）
+     - backdrop-filter 会强制导航栏提升为独立合成层，sticky 跟随滚动改由 GPU
+       合成器处理，修复快速滚动时"跟着拉下来再回弹"的主线程滞后问题
+     - 注意：ERB 上不得再挂 bg-white 等工具类，utilities 层会覆盖本处背景 */
   .hl-nav {
-    background: #ffffff;
+    background: rgba(255, 255, 255, 0.75);
+    -webkit-backdrop-filter: saturate(180%) blur(20px);
+    backdrop-filter: saturate(180%) blur(20px);
+  }
+  /* 不支持 backdrop-filter 的旧浏览器回退为纯白，保证文字可读性 */
+  @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+    .hl-nav {
+      background: #ffffff;
+    }
   }
   .hl-nav-logo {
     font-size: 15px;
