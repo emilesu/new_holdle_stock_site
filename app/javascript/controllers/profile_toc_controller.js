@@ -6,7 +6,7 @@ export default class extends Controller {
   static targets = ["link"]
 
   connect() {
-    // 顶部 fixed 导航栏占位偏移，取自全站 Token（--spacing-hl-nav = 61px 导航 + 3px 余量），与 CSS scroll-margin-top 同源
+    // 顶部 fixed 导航栏占位偏移，取自全站 Token（--spacing-hl-nav = 64px，导航实际 53.5px + 余量），与 CSS scroll-margin-top 同源
     this.navOffset = parseInt(
       getComputedStyle(document.documentElement).getPropertyValue("--spacing-hl-nav"), 10
     ) || 64

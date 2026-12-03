@@ -36,12 +36,13 @@
   --spacing-hl-container: 1200px;
   --spacing-hl-narrow: 880px;
   --spacing-hl-hero: 88px;
-  /* fixed 导航栏占位高度单一来源（ERB h-15 内容 60px + 1px 底边框 = 61px）：
-     body.hl-nav-fixed 的 padding-top 引用本 Token；改导航栏高度时须同步改 ERB 的 h-15 */
-  --spacing-hl-nav-bar: 61px;
-  /* 锚点定位与悬浮组件共用偏移 = 导航栏占位高度 61px + 3px 视觉余量；
-     必须保持字面量（profile_toc_controller.js 用 parseInt 读取，不能写 calc），
-     修改 --spacing-hl-nav-bar 时同步改这里 */
+  /* fixed 导航栏占位高度单一来源：与导航栏实际高度同公式自动派生——
+     h-15 = calc(var(--spacing)*15)，全站根字号 14px（非默认16px）故 = 52.5px，
+     再加 1px 底边框 = 53.5px；body.hl-nav-fixed 的 padding-top 引用本 Token。
+     改 ERB 的 h-15 时须同步改公式里的 15（切勿写死 px，曾因 16px 假设出过灰缝） */
+  --spacing-hl-nav-bar: calc(var(--spacing) * 15 + 1px);
+  /* 锚点定位与悬浮组件共用偏移（导航栏 53.5px + ~10px 视觉余量，历史值保持不变）；
+     必须保持 px 字面量（profile_toc_controller.js 用 parseInt 读取，不能写 calc） */
   --spacing-hl-nav: 64px;
 
   --spacing-20: 5rem;
@@ -456,7 +457,8 @@
        内容，滚到顶部越界（overscroll 橡皮筋）时会被文档整体带下来再回弹；
        fixed 相对视口定位，越界弹跳时纹丝不动（苹果 #globalnav 即 absolute/
        fixed 方案，非 sticky）
-     - nav 脱离文档流后由 body.hl-nav-fixed 补 61px 顶部内边距占位
+     - nav 脱离文档流后由 body.hl-nav-fixed 补等高于导航栏的顶部内边距占位
+       （--spacing-hl-nav-bar 与 h-15 同公式自动派生，勿写死 px）
      - 注意：ERB 上不得再挂 bg-white 等工具类，utilities 层会覆盖本处背景 */
   .hl-nav {
     background: rgba(255, 255, 255, 0.75);
