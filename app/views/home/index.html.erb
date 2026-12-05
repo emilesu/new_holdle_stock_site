@@ -173,26 +173,26 @@
     <div class="label-en text-center">HISTORICAL CASES</div>
     <h2 class="text-hl-22 font-semibold text-ink mb-8 text-center">绝不会错过这些大机会</h2>
 
-    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-2 xl:grid-cols-4 gap-5">
       <% cases.each do |c| %>
-        <%= link_to stock_path(c[:path]), class: "hl-card hl-card-hover p-6 flex flex-col" do %>
+        <%= link_to stock_path(c[:path]), class: "hl-card hl-card-hover-soft p-6 flex flex-col" do %>
           <h3 class="text-hl-16 font-semibold text-ink mb-3">
             <%= c[:name] %> <span class="text-muted-4 text-hl-12 font-normal">- <%= c[:code] %></span>
           </h3>
           <div class="mb-4">
             <% c[:rows].each do |label, value, highlight| %>
-              <p class="flex items-baseline justify-between py-1 border-b border-line-soft text-hl-12 last:border-b-0">
-                <span class="text-muted-3"><%= label %>：</span>
+              <p class="flex items-baseline justify-between py-1.5 border-b border-line-soft text-hl-13 last:border-b-0">
+                <span class="text-muted-2"><%= label %>：</span>
                 <strong class="<%= highlight ? "profit-up" : "text-ink" %>"><%= value %></strong>
               </p>
             <% end %>
           </div>
           <% if c[:float] && (d = @latest_prices[c[:float]]) %>
-            <p class="text-hl-11 text-muted-5 -mt-3 mb-4">价格截至 <%= d[:date] %> 收盘，每交易日更新</p>
+            <p class="text-hl-11 text-muted-4 -mt-3 mb-4">价格截至 <%= d[:date] %> 收盘，每交易日更新</p>
           <% end %>
-          <div class="mt-auto space-y-2">
+          <div class="mt-auto space-y-3">
             <% c[:desc].each do |para| %>
-              <p class="text-hl-12 text-muted-3 leading-relaxed"><%= para %></p>
+              <p class="text-hl-13 text-muted leading-relaxed"><%= para %></p>
             <% end %>
           </div>
         <% end %>
@@ -236,7 +236,7 @@
   ]
 %>
 <section class="bg-white border-b border-line">
-  <div class="container-hl py-16 grid grid-cols-1 lg:grid-cols-2 gap-10 lg:gap-12">
+  <div class="container-hl py-20 grid grid-cols-1 lg:grid-cols-2 gap-10 lg:gap-12">
 
     <%# 左：HOLD LE 揭秘 %>
     <div>
@@ -245,12 +245,12 @@
       <%# 编辑式编号列表：去卡片化，把卡片形式留给案例证据墙 %>
       <ol class="border-t border-line">
         <% you_get.each do |num, title, items| %>
-          <li class="py-6 border-b border-line flex gap-5">
+          <li class="py-7 border-b border-line flex gap-5">
             <span class="shrink-0 w-7 h-7 flex items-center justify-center bg-ink text-white text-hl-12 rounded font-medium tabular-nums"><%= num %></span>
             <div>
               <strong class="text-hl-15 text-ink block mb-2"><%= title %></strong>
               <% items.each do |item| %>
-                <p class="py-0.5 text-hl-13 text-muted relative pl-3.5 list-dot"><%= item %></p>
+                <p class="py-1.5 text-hl-13 text-muted relative pl-3.5 list-dot"><%= item %></p>
               <% end %>
             </div>
           </li>
@@ -275,7 +275,7 @@
           </div>
         </div>
       </div>
-      <div class="space-y-4 text-hl-13 text-muted leading-relaxed">
+      <div class="space-y-5 text-hl-14 text-muted leading-relaxed">
         <p>2009年至今，我几乎不间断的做了近<strong class="text-ink">十多年交易</strong>（股票、外汇保证金等等）。<strong class="text-ink">前面的五年</strong>，基本是<strong class="text-ink">亏多赢少</strong>，始终跨不过坎。</p>
         <div class="hl-callout">
           <strong class="text-ink"> —— “如何判断正确？”</strong><br>
@@ -300,7 +300,7 @@
   </div>
 </section>
 
-<%# ========== 8. QA + 用户评价 ========== %>
+<%# ========== 8. QA + 用户评价（拆为白/灰两个分区，制造视觉落点） ========== %>
 <%
   qa_list = [
     ["Q：适合什么人学习？", [
@@ -326,48 +326,54 @@
     ]]
   ]
   user_said = [
-    ["Toker", "股票交易12年", [
+    ["Toker", "股票交易12年 - 程序员", [
       "我算是最早认识大苏和他交易方法的人了！2015年夏天在杭州，他向我解释这些策略时，我觉得非常新奇，和我的交易认知很不一样！但我当时没往心里去。",
       "但是在连续的交易挫折后，我才重新认识到这个方法的真正价值。HOLDLE给我最大的感受，是踏实感，永远知道下一步该怎么做。"
     ]],
-    ["高兰迪", "交易新手 - 买基金和定投", [
+    ["高兰迪", "交易新手 - 也买基金和定投", [
       "我一直认为炒股赚钱，就是要每天坐在电脑前，盯着盘面的价格走势，练就敏锐的洞察力，抓住瞬息变化，不断买进卖出。",
       "但在看了HOLD LE之后我知道，股票获利并不一定来自于每天的价格波动，想获利，需要的是用正确的认知，抓住大概率优势的机会。"
     ]],
     ["Sean", "股票8年 - HOLDLE会员", [
-      "我是2019年的HOLDLE老会员，一直在用这个策略交易股票，大行情都稳稳踩到。策略其实很简单，但难的是要有耐心，并且要信仰长期主义。这也是很多人坚持不了的原因。你懂就懂了，不懂可能真的永远都不懂不了！",
+      "我是2019年的老会员，一直在用这个策略交易股票，大行情都稳稳踩到。策略其实很简单，但难的是要有耐心，并且要信仰长期主义。这也是很多人坚持不了的原因。你懂就懂了，不懂可能真的永远都不懂不了！",
       "现在大苏设计开发了很多工具，把学习的门槛降低了很多！花几天时间学会它，这笔知识投资很划算！"
     ]]
   ]
 %>
 <section class="bg-white border-b border-line">
-  <div class="container-hl py-16">
+  <div class="container-hl py-20">
     <div class="label-en text-center">FAQ</div>
     <h2 class="text-hl-22 font-semibold text-ink mb-7 text-center">Q &amp; A</h2>
 
-    <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-16">
+    <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
       <% qa_list.each do |question, paras| %>
-        <div class="hl-card p-7 [&_strong]:font-medium [&_strong]:text-ink">
-          <strong class="text-hl-15 text-ink block mb-3"><%= question.html_safe %></strong>
+        <div class="hl-card p-8 [&_strong]:font-medium [&_strong]:text-ink">
+          <strong class="text-hl-15 text-ink block mb-4"><%= question.html_safe %></strong>
           <% paras.each do |para| %>
-            <p class="py-1 text-hl-13 text-muted leading-relaxed border-b border-line-soft last:border-b-0"><%= para.html_safe %></p>
+            <p class="py-2 text-hl-13 text-muted leading-relaxed border-b border-line-soft last:border-b-0"><%= para.html_safe %></p>
           <% end %>
         </div>
       <% end %>
     </div>
+  </div>
+</section>
 
-    <%# 用户评价：签名式排版（旧图床失效，去圆形占位，用引文+署名落款） %>
-    <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+<%# 用户评价：独立浅灰带，与 QA 白底分区；签名式排版（旧图床失效，去圆形占位，用引文+署名落款） %>
+<section class="bg-bg-soft border-b border-line">
+  <div class="container-hl py-20">
+    <div class="label-en text-center">TESTIMONIALS</div>
+    <h2 class="text-hl-22 font-semibold text-ink mb-10 text-center">用户怎么说</h2>
+    <div class="grid grid-cols-1 md:grid-cols-3 gap-5">
       <% user_said.each do |name, role, paras| %>
-        <div class="hl-card p-7">
+        <div class="hl-card p-8">
           <div aria-hidden="true" class="text-hl-40 leading-none text-muted-6 mb-2">“</div>
-          <div class="space-y-2.5">
+          <div class="space-y-3.5">
             <% paras.each do |para| %>
-              <p class="text-hl-12 text-muted leading-relaxed"><%= para %></p>
+              <p class="text-hl-13 text-muted leading-relaxed"><%= para %></p>
             <% end %>
           </div>
           <div class="mt-5 pt-4 border-t border-line-soft flex items-baseline justify-between">
-            <span class="text-hl-12 text-muted-4 italic"><%= role %></span>
+            <span class="text-hl-13 text-muted-3 italic"><%= role %></span>
             <span class="text-hl-15 font-semibold text-ink"><%= name %></span>
           </div>
         </div>
@@ -376,8 +382,8 @@
   </div>
 </section>
 
-<%# ========== 9. AI 助手：精简区块 ========== %>
-<section class="bg-bg-soft border-b border-line">
+<%# ========== 9. AI 助手：精简区块（白底，与上方评价灰带交替） ========== %>
+<section class="bg-white border-b border-line">
   <div class="container-narrow py-12">
     <div class="label-en">AI RESEARCH ASSISTANT</div>
     <h2 class="text-hl-22 font-semibold text-ink mb-2">HOLDLE AI 投研助手</h2>

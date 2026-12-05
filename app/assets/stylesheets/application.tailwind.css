@@ -252,6 +252,15 @@
   .hl-card-hover:hover {
     border-color: #d5d5d5;
   }
+  /* 卡片悬停（变色版）：边框 + 浅灰底，用于首页案例墙等强可点卡片 */
+  .hl-card-hover-soft {
+    transition: border-color 0.15s ease, background-color 0.15s ease;
+  }
+  .hl-card-hover-soft:hover,
+  .hl-card-hover-soft:focus-visible {
+    border-color: #d5d5d5;
+    background: var(--color-bg-mute);
+  }
   /* 手机端（<md）容器贴边时，白底卡片取消边框与圆角；桌面端(md+)恢复 */
   @media (width < theme(--breakpoint-md)) {
     .container-narrow-flush .hl-card {
