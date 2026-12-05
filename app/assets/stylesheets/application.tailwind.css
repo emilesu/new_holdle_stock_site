@@ -201,6 +201,16 @@
     background: #ffffff;
     border-color: var(--color-line);
   }
+  /* 深色区块上的反色按钮（首页预览深色带专用，全站引入深色带后统一复用） */
+  .hl-btn-invert {
+    background: #ffffff;
+    color: var(--color-ink);
+    border-color: #ffffff;
+  }
+  .hl-btn-invert:hover {
+    background: var(--color-bg-soft);
+    border-color: var(--color-bg-soft);
+  }
 
   /* 徽章/术语悬浮解释（开窗页 §六.6：徽章必须带 tooltip 不得裸标；移动端由折叠区兜底） */
   .hl-tip { position: relative; }
@@ -316,6 +326,11 @@
     color: var(--color-muted);
     line-height: 1.7;
     margin-bottom: 20px;
+  }
+  /* 金句式大号 callout（首页预览引言带用，仅放大字号，不改组件本体） */
+  .hl-callout-lg {
+    font-size: var(--text-hl-16);
+    line-height: 1.8;
   }
 
   /* 虚线 callout（关于 P2P 那段） */

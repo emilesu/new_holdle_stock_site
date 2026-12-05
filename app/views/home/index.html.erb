@@ -1,448 +1,404 @@
-<% set_page_title "HOLDLE — 股票投资交易策略分享社区，用 AI 放大投资概率优势" %>
+<%# ============================================================ %>
+<%# HOLDLE 首页（2026-12 改版）：旧版首页叙事 × HOLDLE 2.0 设计系统 %>
+<%# 叙事结构：宣言 → 两层概率 → 战绩案例 → 方法论揭秘/作者 → Q&A → AI 助手 → CTA %>
+<%# ⚠️ FAQ 区块文案与 application_helper.rb 的 HOME_FAQ_DATA（FAQPage JSON-LD）保持同步 %>
+<%# ============================================================ %>
+<% set_page_title "HOLDLE — 股票投资交易策略分享社区，将正确价值观变现的概率优势" %>
 <% add_json_ld(home_faq_json_ld) %>
-<% set_page_description "HOLDLE 投资基础课程已全部免费。基于 HOLDLE 方法论打造的 AI 投研助手，陪你学方法、做分析，新用户免费送 15 次体验。" %>
+<% set_page_description "HOLDLE 方法论：分析企业 + 分析价格，抓住具备长期概率优势的机会。基础课程免费开放，AI 投研助手新用户免费送 15 次体验。" %>
 
-<%# ========== 1. Hero：首屏即 AI ========== %>
-<section class="py-hl-hero bg-white border-b border-line relative overflow-hidden">
-  <div aria-hidden="true" class="absolute inset-0 hidden md:block bg-gradient-to-r from-white/85 via-white/70 to-white/60"></div>
-  <div class="container-hl relative z-10 grid grid-cols-1 lg:grid-cols-2 gap-10 lg:gap-12 items-center">
-    <%# 左栏：简介文案 + CTA %>
-    <div>
-      <div class="text-hl-11 text-muted-5 tracking-wide-3 mb-5 font-medium">HOLDLE · 2.0 — 基础课程免费 + AI陪练</div>
-      <h1 class="text-hl-22 md:text-hl-40 font-bold leading-tight text-ink mb-3">
-        HOLDLE <span class="text-profit text-muted-2"> - 股票投资策略 </span>
-      </h1>
-      <p class="text-hl-18 text-muted-2 mb-7 leading-snug">
-        给你分享一套经实践验证有效的股票策略
-      </p>
-      <p class="text-hl-14 text-muted max-w-160 leading-relaxed mb-4">
-        <span class="text-ink font-medium">提高交易的准确性和胜率</span>。<br>
-      </p>
-      <div class="flex flex-wrap gap-3">
-        <%= link_to "从免费课程开始", courses_path, class: "hl-btn hl-btn-primary" %>
-        <%= link_to "了解 AI 助手", ai_assistant_path, class: "hl-btn hl-btn-line" %>
-        <%= link_to "查看学员与会员权益", join_path, class: "hl-btn hl-btn-line" %>
-        <%= link_to "视频分享", video_path, class: "hl-btn hl-btn-line" %>
-        <%# <button data-action="click->message#open" class="hl-btn hl-btn-line">给大苏写信</button> %>
-      </div>
-    </div>
-
-    <%# 右栏：网站简介视频（封面占位 → 点击注入 B站 iframe；视频未配置时仅显示「制作中」） %>
-    <div class="space-y-4">
-      <div class="relative aspect-video bg-bg-mute border border-line rounded overflow-hidden"
-           data-controller="video-player"
-           data-video-player-video-url-value="<%= home_video_bvid.present? ? "https://player.bilibili.com/player.html?bvid=#{home_video_bvid}&page=1" : "" %>"
-           data-video-player-title-value="HOLDLE 网站简介视频">
-        <div data-video-player-target="cover" class="absolute inset-0 flex items-center justify-center">
-          <% if home_video_cover_url.present? %>
-            <%= image_tag home_video_cover_url, alt: "HOLDLE 网站简介视频封面", class: "w-full h-full object-cover" %>
-          <% else %>
-            <div class="text-center px-6">
-              <p class="text-hl-14 text-muted-4 mb-2">网站简介视频 · 制作中</p>
-              <p class="text-hl-12 text-muted-5">视频发布后自动替换为可播放内容</p>
-            </div>
-          <% end %>
-          <% if home_video_bvid.present? %>
-            <button type="button" data-action="click->video-player#play"
-                    class="absolute bottom-4 left-4 w-24 h-24 flex items-center justify-center bg-white/60 border border-white/80 rounded-full text-ink backdrop-blur-sm hover:bg-white/90 hover:border-ink cursor-pointer transition-colors"
-                    aria-label="播放网站简介视频">
-              <svg class="w-10 h-10 ml-1.5" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>
-            </button>
-          <% end %>
-        </div>
-        <div data-video-player-target="player" class="hidden absolute inset-0"></div>
-      </div>
-
-      <div class="flex flex-wrap gap-3">
-        <% if home_video_bvid.present? %>
-          <%= link_to "在 B站观看", "https://www.bilibili.com/video/#{home_video_bvid}", target: "_blank", rel: "noopener", class: "hl-btn hl-btn-primary" %>
-        <% else %>
-          <button type="button" disabled class="hl-btn hl-btn-primary disabled:opacity-40 disabled:pointer-events-none">在 B站观看</button>
-        <% end %>
-        <% if home_video_youtube_url.present? %>
-          <%= link_to "在 YouTube 观看", home_video_youtube_url, target: "_blank", rel: "noopener", class: "hl-btn hl-btn-line" %>
-        <% else %>
-          <button type="button" disabled class="hl-btn hl-btn-line disabled:opacity-40 disabled:pointer-events-none">在 YouTube 观看</button>
-        <% end %>
-      </div>
-    </div>
+<%# ========== 1. banner：深色首屏（旧版 #222 jumbotron） ========== %>
+<section class="bg-ink border-b border-line relative overflow-hidden min-h-[500px] flex items-center">
+  <div class="container-hl py-16 text-center relative z-10 w-full">
+    <h1 class="text-[clamp(15px,4.6vw,22px)] md:text-hl-40 font-bold leading-tight text-white">
+      股票 是将<strong class="text-profit">正确价值观</strong>变现的最好<strong class="text-profit">工具</strong>
+    </h1>
+    <p class="mt-10 md:mt-14 text-hl-18 text-muted-5 tracking-wide-2">HOLD LE 投资交易课</p>
   </div>
 </section>
 
-<%# ========== 2. 转型声明 ========== %>
-<section class="border-b border-line bg-bg-soft">
-  <div class="container-narrow py-10 text-center">
-    <p class="text-hl-14 text-muted leading-relaxed">
-      HOLDLE 第 1–6 章基础课程<span class="text-ink font-semibold">免费开放</span>。第 7 章进阶课程面向学员与会员。<br>
-      同时新增了 <span class="text-profit font-semibold">AI 投研助手</span> ——
-      基于 HOLDLE 方法论，陪你学方法、做分析。
-    </p>
-  </div>
-</section>
-
-<%# ========== 3. AI 投研助手（核心板块） ========== %>
-<section class="border-b border-line bg-white">
+<%# ========== 2. how to do：两层概率 ========== %>
+<section class="bg-white border-b border-line">
   <div class="container-hl py-16">
-    <div class="label-en">AI RESEARCH ASSISTANT</div>
-    <h2 class="text-hl-22 font-semibold text-ink mb-2">HOLDLE AI 投研助手</h2>
-    <p class="text-hl-13 text-muted-3 mb-7">把方法论装进你的 AI 工具（Codex / Trae / Claude / Cursor / WorkBuddy 等）</p>
-
-    <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-7">
-      <div class="hl-card hl-card-hover p-7">
-        <div class="text-hl-11 text-muted-5 tracking-wide-2 mb-3">01 / UNDERSTAND</div>
-        <h3 class="text-hl-16 font-semibold mb-2">状态A 不懂？问它</h3>
-        <p class="text-hl-13 text-muted-3 leading-normal mb-5 min-h-11">「状态A 的入场时机怎么判断？」</p>
-        <ul class="mb-5">
-          <li class="py-1 text-hl-13 text-muted relative pl-3.5 list-dot-link">带你一步步理解方法论</li>
-          <li class="py-1 text-hl-13 text-muted relative pl-3.5 list-dot-link">讲到你会用为止</li>
-          <li class="py-1 text-hl-13 text-muted relative pl-3.5 list-dot-link">基于 HOLDLE 完整知识库</li>
-        </ul>
-      </div>
-      <div class="hl-card hl-card-hover p-7">
-        <div class="text-hl-11 text-muted-5 tracking-wide-2 mb-3">02 / ANALYZE</div>
-        <h3 class="text-hl-16 font-semibold mb-2">想分析一只股票？</h3>
-        <p class="text-hl-13 text-muted-3 leading-normal mb-5 min-h-11">「帮我按 HOLDLE 方法分析 600519」</p>
-        <ul class="mb-5">
-          <li class="py-1 text-hl-13 text-muted relative pl-3.5 list-dot-link">带你按「选好→等好→管好」走</li>
-          <li class="py-1 text-hl-13 text-muted relative pl-3.5 list-dot-link">企业质量 + 状态A 双判断</li>
-          <li class="py-1 text-hl-13 text-muted relative pl-3.5 list-dot-link">不荐股，教你判断</li>
-        </ul>
-      </div>
-      <div class="hl-card hl-card-hover p-7">
-        <div class="text-hl-11 text-muted-5 tracking-wide-2 mb-3">03 / MANAGE</div>
-        <h3 class="text-hl-16 font-semibold mb-2">止损、仓位、出场？</h3>
-        <p class="text-hl-13 text-muted-3 leading-normal mb-5 min-h-11">「三阶止损怎么设？」</p>
-        <ul class="mb-5">
-          <li class="py-1 text-hl-13 text-muted relative pl-3.5 list-dot-link">交易管理规则随时查</li>
-          <li class="py-1 text-hl-13 text-muted relative pl-3.5 list-dot-link">入场 / 仓位 / 出场全覆盖</li>
-          <li class="py-1 text-hl-13 text-muted relative pl-3.5 list-dot-link">规则化执行，不被情绪左右</li>
-        </ul>
-      </div>
+    <div class="text-center mb-10">
+      <div class="label-en">THE TWO PROBABILITIES</div>
+      <h2 class="text-hl-22 font-semibold text-ink mb-2">股票赚钱的正确姿势</h2>
+      <p class="text-hl-13 text-muted-3">抓住具备长期概率优势的机会&nbsp;&nbsp;精准交易&nbsp;&nbsp;提高赢面</p>
     </div>
-
-    <div class="hl-callout mb-7">
-      HOLDLE 不是荐股工具。 不推荐买卖、不预测涨跌、不承诺收益。它只讲方法，判断权在你。
-    </div>
-
-    <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-7">
-      <div class="hl-card hl-card-hover p-7">
-        <div class="text-hl-11 text-muted-5 tracking-wide-2 mb-3">STEP 01</div>
-        <h3 class="text-hl-16 font-semibold mb-2">领 Key</h3>
-        <p class="text-hl-13 text-muted-3 leading-normal">访客和学员可体验 15 次 AI 助手，升级会员后可长期使用 AI 助手</p>
-      </div>
-      <div class="hl-card hl-card-hover p-7">
-        <div class="text-hl-11 text-muted-5 tracking-wide-2 mb-3">STEP 02</div>
-        <h3 class="text-hl-16 font-semibold mb-2">接入工具</h3>
-        <p class="text-hl-13 text-muted-3 leading-normal">Trae / Claude / Codex 等，一键配置</p>
-      </div>
-      <div class="hl-card hl-card-hover p-7">
-        <div class="text-hl-11 text-muted-5 tracking-wide-2 mb-3">STEP 03</div>
-        <h3 class="text-hl-16 font-semibold mb-2">开始提问</h3>
-        <p class="text-hl-13 text-muted-3 leading-normal">从「状态A 是什么」开始</p>
-      </div>
-    </div>
-
-    <%# <div class="flex flex-wrap gap-3"> %>
-    <%# </div> %>
-  </div>
-</section>
-
-<%# ========== 4. 方法论：AI 背后的方法 ========== %>
-<section class="border-b border-line">
-  <div class="container-hl py-16">
-    <div class="label-en">THE METHOD BEHIND AI</div>
-    <h2 class="text-hl-22 font-semibold text-ink mb-2">AI 助手背后，是一套 17 年验证的方法</h2>
-    <p class="text-hl-13 text-muted-3 mb-7"><span class="text-ink font-medium">HOLDLE 方法论：</span>先选对股票，再选对时机。AI 助手的每一个回答，都基于这套体系。</p>
 
     <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
       <div class="hl-card p-8">
         <div class="text-hl-11 text-muted-4 tracking-wide-2 mb-2.5">PROBABILITY · LAYER 01</div>
-        <h3 class="text-hl-18 font-semibold mb-2">分析企业</h3>
-        <p class="text-hl-13 text-muted-3 mb-5 italic">这家企业是否具备长期上涨的潜力？</p>
-        <ul>
-          <li class="hl-list-item">看盈利能力（ROE、毛利、净利）</li>
-          <li class="hl-list-item">看财务结构（负债、现金流）</li>
-          <li class="hl-list-item">看增长持续性</li>
-          <li class="hl-list-item hl-list-item-last">工具能帮你做对比，省掉 80% 的资料搜集时间</li>
-        </ul>
+        <h3 class="text-hl-18 font-semibold mb-2">第一层面：分析企业</h3>
+        <p class="text-hl-13 text-muted-3 italic">这家企业所有是否具备“长期上涨的潜力”？</p>
       </div>
-
       <div class="hl-card p-8">
         <div class="text-hl-11 text-muted-4 tracking-wide-2 mb-2.5">PROBABILITY · LAYER 02</div>
-        <h3 class="text-hl-18 font-semibold mb-2">分析价格</h3>
-        <p class="text-hl-13 text-muted-3 mb-5 italic">入场价格是否处于长期上涨初期？</p>
-        <ul>
-          <li class="hl-list-item">“状态 A” 信号识别</li>
-          <li class="hl-list-item">多周期图（月 / 周 / 日）综合判断</li>
-          <li class="hl-list-item">等买点出现，而不是猜涨跌</li>
-          <li class="hl-list-item hl-list-item-last">按规则执行，不被情绪左右</li>
-        </ul>
-      </div>
-    </div>
-
-    <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mt-10 mb-7">
-      <div class="hl-card hl-card-hover p-7">
-        <div class="text-hl-11 text-muted-5 tracking-wide-2 mb-3">01 / SELECT</div>
-        <h3 class="text-hl-16 font-semibold mb-2">选好</h3>
-        <p class="text-hl-13 text-muted-3 leading-normal">企业质量 · 第一层概率</p>
-      </div>
-      <div class="hl-card hl-card-hover p-7">
-        <div class="text-hl-11 text-muted-5 tracking-wide-2 mb-3">02 / WAIT</div>
-        <h3 class="text-hl-16 font-semibold mb-2">等好</h3>
-        <p class="text-hl-13 text-muted-3 leading-normal">状态A时机 · 第二层概率</p>
-      </div>
-      <div class="hl-card hl-card-hover p-7">
-        <div class="text-hl-11 text-muted-5 tracking-wide-2 mb-3">03 / MANAGE</div>
-        <h3 class="text-hl-16 font-semibold mb-2">管好</h3>
-        <p class="text-hl-13 text-muted-3 leading-normal">交易管理 · 风险控制</p>
+        <h3 class="text-hl-18 font-semibold mb-2">第二层面：分析价格</h3>
+        <p class="text-hl-13 text-muted-3 italic">入场价格是否处于这只股票的“长期上涨初期”？</p>
       </div>
     </div>
   </div>
 </section>
 
-<%# ========== 5. 历史战绩 ========== %>
-<section class="py-16 border-b border-line bg-white">
-  <div class="container-hl">
-    <div class="label-en">CASE CLOSED · 已结案案例</div>
-    <h2 class="text-hl-22 font-semibold text-ink mb-2">方法论的历史验证</h2>
-    <p class="text-hl-13 text-muted-3 mb-7">按 HOLDLE 策略完整执行的公开案例。方法论的有效性是长期可复现的。</p>
+<%# ========== 3. the-results-slogan：引言一（左竖线 pull-quote） ========== %>
+<section class="bg-bg-soft border-b border-line">
+  <div class="container-narrow py-10">
+    <blockquote class="hl-callout hl-callout-lg mb-0 [&_strong]:text-ink">
+      通过第一层概率，<strong>筛选</strong>出可能长期上涨的个股和<strong>价值</strong>区间；<br>
+      再通过第二层概率，分析价格<strong>启动规律</strong>，过滤掉震荡期，抓准<strong>上涨阶梯</strong>获利。
+    </blockquote>
+  </div>
+</section>
 
-    <div class="hl-card overflow-hidden">
-      <%# 手机端按内容宽度展开、表内左右滑动，避免单元格文字挤换行（md-table-wrap 全站惯例） %>
-      <div class="overflow-x-auto md-table-wrap">
-        <table class="w-full border-collapse hl-table">
-          <thead>
-            <tr>
-              <th class="w-1/3">股票</th>
-              <th class="w-1/4">区间</th>
-              <th class="w-1/6">收益</th>
-              <th>一句话备注</th>
-            </tr>
-          </thead>
-          <tbody>
-            <%# 数据硬编码，不依赖 controller 变量 %>
-            <% cases = [
-              { name: "贵州茅台", code: "SH600519", range: "2016.05 → 2018.08", ret: "+125.3%", note: '一笔最经典的"等状态A再买"' },
-              { name: "海康威视", code: "SZ002415", range: "2017.03 → 2018.02", ret: "+88.8%",  note: "得概率优势，守株待兔" },
-              { name: "伟星新材", code: "SZ002372", range: "2016.07 → 2018.09", ret: "+64.5%",  note: "建材行业隐藏的优等生" },
-              { name: "爱尔眼科", code: "SZ300015", range: "2017.11 → 2018.08", ret: "+52.3%",  note: '医疗器械的"长潜"样本' },
-              { name: "海天味业", code: "SH603288", range: "2017.05 → 2020.02", ret: "+128.3%",  note: "食品消费类龙头" },
-              { name: "谷歌", code: "GOOG", range: "2020.07 → 2022.01",  ret: "+74.6%",  note: "科技巨头，盈利能力高" },
-              { name: "英伟达", code: "NVDA",    range: "2023.05 → 2025.01", ret: "+287.0%",  note: "全球市值最高的公司" },
-              { name: "台积电", code: "TSM",    range: "2023.11 → 2025.02", ret: "+62%",  note: "垄断芯片市场，每股收益极高" }
-            ] %>
-            <% cases.each do |c| %>
-              <tr>
-                <td>
-                  <%= link_to stock_path(c[:code]), class: "font-semibold text-ink hover:text-profit transition-colors" do %>
-                    <%= c[:name] %>
-                    <span class="text-muted-4 text-hl-12 ml-1.5"><%= c[:code] %></span>
-                  <% end %>
-                </td>
-                <td><%= c[:range] %></td>
-                <td><span class="profit-up profit-up-before"><%= c[:ret] %></span></td>
-                <td><%= c[:note] %></td>
-              </tr>
+<%# ========== 4. the-results：绝不会错过这些大机会 ========== %>
+<%
+  # 浮动案例的最新前复权收盘价（月K爬虫每工作日更新），缺失时显示 —
+  float_price = ->(sym) { (d = @latest_prices[sym]) && d[:price] }
+  cases = [
+    {
+      name: "爱尔眼科", code: "300015", path: "SZ300015",
+      rows: [
+        ["入场时间", "2017-11-03", false],
+        ["入场价格", "4.44 ￥(前复权)", false],
+        ["出场时间", "2021-08-31", false],
+        ["出场价格", "23.99 ￥(前复权)", true],
+        ["结算盈亏", "#{((23.99 - 4.44) / 4.44 * 100).round(1)} %", true]
+      ],
+      desc: [
+        "2013-17年，爱尔眼科在医疗器械类股票中，业绩、盈利能力、经营能力，都快速持续增长。之后股价长期上涨概率很大。",
+        "根据策略规则，2017年10月起股价符合入场要求，11月入场，并持有4年。"
+      ]
+    },
+    {
+      name: "海天味业", code: "603288", path: "SH603288",
+      rows: [
+        ["入场时间", "2017-05-15", false],
+        ["入场价格", "12.27 ￥(前复权)", false],
+        ["出场时间", "2020-02-03", false],
+        ["出场价格", "44.00 ￥(前复权)", true],
+        ["结算盈亏", "#{((44.00 - 12.27) / 12.27 * 100).round(1)} %", true]
+      ],
+      desc: [
+        "海天味业在2013-17年都在持续增长，在经营、获利能力等方面，均领先于同行业，极具价值，后续大概率增长。",
+        "2017年4月，根据策略规则开窗，进入交易准备期，5月15日在规则买点出现时入场。"
+      ]
+    },
+    {
+      name: "海康威视", code: "002415", path: "SZ002415",
+      rows: [
+        ["入场时间", "2020-08-11", false],
+        ["入场价格", "33.64 ￥(前复权)", false],
+        ["出场时间", "2021-11-22", false],
+        ["出场价格", "43.97 ￥(前复权)", true],
+        ["结算盈亏", "#{((43.97 - 33.64) / 33.64 * 100).round(1)} %", true]
+      ],
+      desc: [
+        "HOLD LE表分析可看出，海康威视近五年的毛利、净利水平极高，企业增长持续且迅速。股价大概率会长期增长。",
+        "2020年8月在买点出现时入场，2021年11月获利了结。"
+      ]
+    },
+    {
+      name: "天孚通信", code: "300394", path: "SZ300394",
+      rows: [
+        ["入场时间", "2025-08-13", false],
+        ["入场价格", "79.11 ￥(前复权)", false],
+        ["出场时间", "2026-07-21", false],
+        ["出场价格", "216.86 ￥(前复权)", true],
+        ["结算盈亏", "#{((216.86 - 79.11) / 79.11 * 100).round(1)} %", true]
+      ],
+      desc: [
+        "天孚通信是AI供应链关键企业，毛利率极高、获利能力极强，2021-25年ROE持续上升。股价长期增长概率极大。",
+        "2025年8月按规则在买点出现时买入进场，2026年7月获利了结。"
+      ]
+    },
+    {
+      name: "长江电力", code: "600900", path: "SH600900", float: "SH600900",
+      rows: [
+        ["入场时间", "2026-11-04", false],
+        ["入场价格", "30 ￥(前复权)", false],
+        ["当前价格", (p = float_price.call("SH600900")) ? "#{p.round(2)} ￥(前复权)" : "—", !p.nil?],
+        ["浮动盈亏", p ? "#{((p.to_f - 30) / 30 * 100).round(1)} %" : "—", (p && p > 30)]
+      ],
+      desc: [
+        "国内最大水电上市公司，经营极其稳健、毛利水平高，ROE年均15%左右。只要有符合策略的机会，必入。",
+        "根据策略规则，2026年10月起进入入场开窗观察期，并在11月突破参考价入场。"
+      ]
+    },
+    {
+      name: "药明康德", code: "603259", path: "SH603259", float: "SH603259",
+      rows: [
+        ["入场时间", "2026-07-15", false],
+        ["入场价格", "128.64 ￥(前复权)", false],
+        ["当前价格", (p = float_price.call("SH603259")) ? "#{p.round(2)} ￥(前复权)" : "—", !p.nil?],
+        ["浮动盈亏", p ? "#{((p.to_f - 128.64) / 128.64 * 100).round(1)} %" : "—", (p && p > 128.64)]
+      ],
+      desc: [
+        "在医疗服务类股票中，药明康德最近5年增长迅速，获利能力较强，ROE指标优异。股价长期上涨概率很大。",
+        "按策略，2026年06月起进入入场开窗观察期，并在07月15日在突破参考价时入场。"
+      ]
+    },
+    {
+      name: "诺和诺德", code: "NVO", path: "NVO",
+      rows: [
+        ["入场时间", "2023-01-03", false],
+        ["入场价格", "62.00 $(前复权)", false],
+        ["出场时间", "2024-08-07", false],
+        ["出场价格", "112.11 $(前复权)", true],
+        ["结算盈亏", "#{((112.11 - 62.00) / 62.00 * 100).round(1)} %", true]
+      ],
+      desc: [
+        "诺和诺德是糖尿病特效药全球领先的公司，垄断地位极高获利能力。这是在2022-2024年间，用HOLD LE策略操作的情况。",
+        "2023年1月等到入场机会，2024年8月按计划出场。"
+      ]
+    },
+    {
+      name: "台积电", code: "TSM", path: "TSM",
+      rows: [
+        ["入场时间", "2025-06-04", false],
+        ["入场价格", "197.40 $(前复权)", false],
+        ["出场时间", "2026-11-05", false],
+        ["出场价格", "371.73 $(前复权)", true],
+        ["结算盈亏", "#{((371.73 - 197.40) / 197.40 * 100).round(1)} %", true]
+      ],
+      desc: [
+        "台积电是AI芯片代工标杆，近十几年ROE稳健在25%+，获利能力极强。只要有机会，必须参与。",
+        "2025年06月入场，2026年11月05日价格跌破出场参考价，按预定的计划规则出场。"
+      ]
+    }
+  ]
+%>
+<section class="bg-white border-b border-line">
+  <div class="container-hl py-20">
+    <div class="label-en text-center">HISTORICAL CASES</div>
+    <h2 class="text-hl-22 font-semibold text-ink mb-8 text-center">绝不会错过这些大机会</h2>
+
+    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+      <% cases.each do |c| %>
+        <%= link_to stock_path(c[:path]), class: "hl-card hl-card-hover p-6 flex flex-col" do %>
+          <h3 class="text-hl-16 font-semibold text-ink mb-3">
+            <%= c[:name] %> <span class="text-muted-4 text-hl-12 font-normal">- <%= c[:code] %></span>
+          </h3>
+          <div class="mb-4">
+            <% c[:rows].each do |label, value, highlight| %>
+              <p class="flex items-baseline justify-between py-1 border-b border-line-soft text-hl-12 last:border-b-0">
+                <span class="text-muted-3"><%= label %>：</span>
+                <strong class="<%= highlight ? "profit-up" : "text-ink" %>"><%= value %></strong>
+              </p>
             <% end %>
-          </tbody>
-        </table>
-      </div>
-      <div class="px-6 py-4 bg-bg-soft border-t border-line-soft text-hl-12 text-muted-3 leading-relaxed">       
-        ※ 以上案例均为按 HOLDLE 方法论完整执行并已结案的盈利案例。过去的战绩不代表未来，但方法论的有效性是长期可复现的。<br>
-        ※ 我希望这套方法能成为你长期使用的工具，而不是短期暴富的承诺。
-      </div>
+          </div>
+          <% if c[:float] && (d = @latest_prices[c[:float]]) %>
+            <p class="text-hl-11 text-muted-5 -mt-3 mb-4">价格截至 <%= d[:date] %> 收盘，每交易日更新</p>
+          <% end %>
+          <div class="mt-auto space-y-2">
+            <% c[:desc].each do |para| %>
+              <p class="text-hl-12 text-muted-3 leading-relaxed"><%= para %></p>
+            <% end %>
+          </div>
+        <% end %>
+      <% end %>
     </div>
   </div>
 </section>
 
-<%# ========== 6. 创始人精简 ========== %>
-<section class="py-16 border-b border-line">
-  <div class="container-hl">
-    <div class="label-en">ABOUT THE AUTHOR</div>
-    <h2 class="text-hl-22 font-semibold text-ink mb-2">关于我</h2>
-    <p class="text-hl-13 text-muted-3 mb-7">一个业余程序员 + 十七年交易史 + 一段“黑”历史</p>
+<%# ========== 5. the-results-slogan：引言二（深色带，制造明暗节奏） ========== %>
+<section class="bg-ink border-b border-line">
+  <div class="container-narrow py-12 text-center">
+    <p class="text-hl-16 md:text-hl-18 text-muted-5 leading-relaxed [&_strong]:text-white [&_strong:first-child]:text-profit">
+      <strong>概率思维</strong>，不仅是正确价值观的一部分，更是<strong>最强大的赚钱变现工具。</strong>
+    </p>
+  </div>
+</section>
 
-    <div class="hl-card p-8 grid grid-cols-1 md:grid-cols-[200px_1fr] gap-8">
-      <div class="w-full md:w-50 h-60 bg-linear-to-br from-bg-mute to-line rounded flex items-center justify-center text-muted-6 text-5xl">
-        <%= image_tag "https://video.holdle.com/image/default/DB438C3A8E5A4422A99C71EB48B1F3B9-6-2.jpg", alt: "大苏", class: "w-full h-full object-cover rounded" %>
-      </div>
-      <div>
-        <div class="text-hl-11 text-muted-5 tracking-wide-2 mb-2">FOUNDER · BUILDER</div>
-        <div class="text-hl-22 font-semibold mb-1">大苏（Emile Su）</div>
-        <div class="text-hl-13 text-muted-3 mb-5">HOLDLE 站长</div>
-        <div class="flex flex-wrap gap-1.5 mb-5">
-          <span class="hl-tag">17 年交易史</span>
-          <span class="hl-tag">股票 / 外汇 / 数字货币</span>
-          <span class="hl-tag">一人公司 + AI 创业</span>
-          <span class="hl-tag">写得动代码，憋得出文案，拍得烂视频</span>
-          <span class="hl-tag">Xdite 的新生大学 Ruby 全栈营编程设计大赛一等奖、最佳个人奖（MVP）</span>
+<%# ========== 6. about：揭秘细节 + 站长介绍 ========== %>
+<%
+  you_get = [
+    ["01", "快速精准选择投资对象", [
+      "如何筛选出有概率优势的上涨潜力股？",
+      "如何使用简单的财务知识分析企业？",
+      "使用HOLD LE工具更快、更准确的确定投资目标？"
+    ]],
+    ["02", "交易过程中的细节处理", [
+      "高胜率的入场机会在哪里？",
+      "为什么这些机会能让我们长期占有概率优势？",
+      "交易机会来临时如何更准确的买进卖出"
+    ]],
+    ["03", "正确的投资交易姿态", [
+      "不要短线投机，不要高估短期回报。",
+      "判断正确很容易，难的是学会静静地等待事情发生。",
+      "不要天天看股价波动，每个月只看一次。"
+    ]],
+    ["04", "视频 + 文章", [
+      "投资交易中有哪些错误的认知？如何少掉坑？",
+      "不是泛泛而谈，而是笔者详细实践经验和技巧方法。",
+      "你将学会如何用规则来做交易管理和决策。"
+    ]]
+  ]
+%>
+<section class="bg-white border-b border-line">
+  <div class="container-hl py-16 grid grid-cols-1 lg:grid-cols-2 gap-10 lg:gap-12">
+
+    <%# 左：HOLD LE 揭秘 %>
+    <div>
+      <div class="label-en">WHAT YOU GET</div>
+      <h2 class="text-hl-22 font-semibold text-ink mb-7">HOLD LE 揭秘股票获利的细节和方法：</h2>
+      <%# 编辑式编号列表：去卡片化，把卡片形式留给案例证据墙 %>
+      <ol class="border-t border-line">
+        <% you_get.each do |num, title, items| %>
+          <li class="py-6 border-b border-line flex gap-5">
+            <span class="shrink-0 w-7 h-7 flex items-center justify-center bg-ink text-white text-hl-12 rounded font-medium tabular-nums"><%= num %></span>
+            <div>
+              <strong class="text-hl-15 text-ink block mb-2"><%= title %></strong>
+              <% items.each do |item| %>
+                <p class="py-0.5 text-hl-13 text-muted relative pl-3.5 list-dot"><%= item %></p>
+              <% end %>
+            </div>
+          </li>
+        <% end %>
+      </ol>
+    </div>
+
+    <%# 右：站长 / 作者 %>
+    <div>
+      <div class="label-en">ABOUT THE AUTHOR</div>
+      <h2 class="text-hl-22 font-semibold text-ink mb-7">站长 / 作者：</h2>
+      <div class="hl-card p-6 flex items-center gap-5 mb-6">
+        <%= image_tag "https://video.holdle.com/image/default/DB438C3A8E5A4422A99C71EB48B1F3B9-6-2.jpg", alt: "Emile Su （大苏）", class: "w-20 h-20 object-cover rounded border border-line" %>
+        <div>
+          <span class="text-hl-18 font-semibold text-ink">Emile Su （大苏）</span>
+          <div class="flex flex-wrap gap-1.5 mt-3">
+            <span class="hl-tag">17年股票、外汇、数字货币交易史</span>
+            <span class="hl-tag">程序员、文案作者、自媒体创作者</span>
+            <span class="hl-tag">有一段自认为不太光彩的P2P从业经历</span>
+            <span class="hl-tag">一人公司 + AI 创业</span>
+            <span class="hl-tag">Xdite 的新生大学 Ruby 全栈编程设计大赛一等奖、最佳个人奖</span>
+          </div>
         </div>
-        <p class="text-hl-13 text-muted leading-relaxed mb-5">
-          几乎不间断地<strong class="text-ink">十多年交易生涯中</strong><strong class="text-ink">，前五年</strong>基本是<strong class="text-ink">亏多赢少</strong>，始终跨不过那个坎。和所有人一样，开始时我把所有时间和精力用来学习"如何判断正确"，并用钱去验证每一个想法。
-        </p>
-        <p class="text-hl-13 text-muted leading-relaxed mb-5">
-          但恰恰相反，之后几年我开始能持续稳定获利，<strong class="text-ink">并不是因为我彻底解决了"如何判断正确"</strong>，而是对交易这件事在认知上的各方面转变。
-        </p>
+      </div>
+      <div class="space-y-4 text-hl-13 text-muted leading-relaxed">
+        <p>2009年至今，我几乎不间断的做了近<strong class="text-ink">十多年交易</strong>（股票、外汇保证金等等）。<strong class="text-ink">前面的五年</strong>，基本是<strong class="text-ink">亏多赢少</strong>，始终跨不过坎。</p>
         <div class="hl-callout">
-          说实话：<br>
-          <strong class="text-ink">判断正确有多简单，以至于没有复杂的技巧可言。</strong><br>
-          <strong class="text-ink">在交易中更困难的，是学会静静地等待，</strong><br>
-          <strong class="text-ink">等待计划中的事情自己出现，自己去发展。</strong>
+          <strong class="text-ink"> —— “如何判断正确？”</strong><br>
+          和所有人一样，开始时我把所有时间和精力用来学习研究这个问题，并用钱去验证每一个想法。如果得不到满意的结果，就会认为是哪里出错了？是不是还不够精准？
         </div>
-        <div class="hl-callout-dashed">
-          <h4 class="text-hl-12 text-muted-3 font-medium mb-2 tracking-wide-2">关于 HOLDLE 网站</h4>
-          <p class="text-hl-13 text-muted leading-relaxed">我2017年底开始在www.holdle.com分享这个交易方法，网站至今已经十年。<br>
-           2026年网站内容、工具重新升级，HOLDLE方法论开始进入AI时代。
-        </div>
+        <p>但恰恰相反，2013年之后我开始能持续稳定获利，并不是因为彻底解决了“如何判断更精准？”这个问题，而是对交易这件事情在认知上的各方面转变。</p>
+        <p>我可以告诉你，<strong class="text-ink">判断其实简单，以至于没有复杂的技巧可言；但概率是有边际的。在交易中更困难的是学会静静地等待，</strong>等待计划中的事情<strong class="text-ink">自己出现，自己去发展。</strong></p>
+        <p>知道这些之后，你将可以牢牢抓住每次高胜率的机会。让投资交易，成为改变你接下来人生的<strong class="text-ink">财富放大器。</strong></p>
       </div>
+    </div>
+
+  </div>
+</section>
+
+<%# ========== 7. the-results-slogan：引言三（居中金句式） ========== %>
+<section class="bg-bg-soft border-b border-line">
+  <div class="container-narrow py-10 text-center">
+    <p class="text-hl-16 text-muted leading-relaxed [&_strong]:text-ink">
+      <strong>交易本身是最公平的</strong>，不论贫富贵贱，都是完全一样的价格。<br>
+      唯一不公平的，是<strong>交易者观念与认知的差距</strong>，导致有的获利、有的亏损。
+    </p>
+  </div>
+</section>
+
+<%# ========== 8. QA + 用户评价 ========== %>
+<%
+  qa_list = [
+    ["Q：适合什么人学习？", [
+      "对未来有更高追求，<strong>希望凭自己的智慧独立去做投资交易</strong>的人。 这里所展示的方法、观点、原则，都是能帮助你在这条道路上向前迈进一大步的。",
+      "- 如果你是刚开始做交易的萌新手，这里能让你树立正确的投资交易意识，少走弯路、少掉坑；<br>- 如果你已经交易多年，并在持续盈利，那你可以对比一下这里的方法和原则，是否和你殊途同归，或是打开了你的新思路。",
+      "总之，笔者相信，<strong>一定会让你成为更好的自己</strong>。"
+    ]],
+    ["Q：会不会很难？", [
+      "事实上，<strong>比想象的简单得多得多</strong>，但收获的大小，取决于你学习的耐心与对这件事的诚心。",
+      "交易无非是解决三个问题：<br>- 买/卖什么？<br>- 什么时候买/卖？<br>- 什么价格买/卖？",
+      "要做的，就是如何把这些问题巧妙处理好，最小化风险是的同时，从大概率的机会中获取回报。笔者会尽量少说金融术语，用文字+视频的方式，让你轻松易懂。"
+    ]],
+    ["Q：能学到什么？", [
+      "你将学会<strong>成为一个专业的交易者所必备的素质</strong>，包括：",
+      "- 使用简单高效的财务分析方法，找出具备长期上涨潜力的股票。<br>- 如何等待最佳交易时机的出现。 <br>- 对交易中买入、卖出等各个环节的优化处理。 <br>- 高效率分散投资的方法。 <br>- 避免交易过程中的各种陷阱。 <br>- 除了股票外，这些原则方法论同样适用于外汇、期货等。 <br>......",
+      "笔者将把这里做成一个持续成长的<strong>学习社区</strong>，一直<strong>持续更新内容</strong>。"
+    ]],
+    ["Q：有荐股群吗？", [
+      "<strong>有会员群，但没有“荐股群”！</strong>",
+      "笔者<strong>不会开任何“每日荐股”、“牛股推荐”之类的QQ或微信群</strong>。HOLD LE的目的是授人予渔，是希望让每个人自己能学会一套长期经过实践检验，能提高胜率的交易方法。",
+      "而事实上，当掌握这些简单的交易原则之后，你就已经具备了独立判断的能力、不需要别人告诉你，自己就能逻辑清晰的独立完成交易。",
+      "荐股群容易被不良股票诈骗者所利用，用来发布广告，散布错误的短线交易观念，如果轻信，很可能会造成经济损失。"
+    ]]
+  ]
+  user_said = [
+    ["Toker", "股票交易12年", [
+      "我算是最早认识大苏和他交易方法的人了！2015年夏天在杭州，他向我解释这些策略时，我觉得非常新奇，和我的交易认知很不一样！但我当时没往心里去。",
+      "但是在连续的交易挫折后，我才重新认识到这个方法的真正价值。HOLDLE给我最大的感受，是踏实感，永远知道下一步该怎么做。"
+    ]],
+    ["高兰迪", "交易新手 - 买基金和定投", [
+      "我一直认为炒股赚钱，就是要每天坐在电脑前，盯着盘面的价格走势，练就敏锐的洞察力，抓住瞬息变化，不断买进卖出。",
+      "但在看了HOLD LE之后我知道，股票获利并不一定来自于每天的价格波动，想获利，需要的是用正确的认知，抓住大概率优势的机会。"
+    ]],
+    ["Sean", "股票8年 - HOLDLE会员", [
+      "我是2019年的HOLDLE老会员，一直在用这个策略交易股票，大行情都稳稳踩到。策略其实很简单，但难的是要有耐心，并且要信仰长期主义。这也是很多人坚持不了的原因。你懂就懂了，不懂可能真的永远都不懂不了！",
+      "现在大苏设计开发了很多工具，把学习的门槛降低了很多！花几天时间学会它，这笔知识投资很划算！"
+    ]]
+  ]
+%>
+<section class="bg-white border-b border-line">
+  <div class="container-hl py-16">
+    <div class="label-en text-center">FAQ</div>
+    <h2 class="text-hl-22 font-semibold text-ink mb-7 text-center">Q &amp; A</h2>
+
+    <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-16">
+      <% qa_list.each do |question, paras| %>
+        <div class="hl-card p-7 [&_strong]:font-medium [&_strong]:text-ink">
+          <strong class="text-hl-15 text-ink block mb-3"><%= question.html_safe %></strong>
+          <% paras.each do |para| %>
+            <p class="py-1 text-hl-13 text-muted leading-relaxed border-b border-line-soft last:border-b-0"><%= para.html_safe %></p>
+          <% end %>
+        </div>
+      <% end %>
+    </div>
+
+    <%# 用户评价：签名式排版（旧图床失效，去圆形占位，用引文+署名落款） %>
+    <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+      <% user_said.each do |name, role, paras| %>
+        <div class="hl-card p-7">
+          <div aria-hidden="true" class="text-hl-40 leading-none text-muted-6 mb-2">“</div>
+          <div class="space-y-2.5">
+            <% paras.each do |para| %>
+              <p class="text-hl-12 text-muted leading-relaxed"><%= para %></p>
+            <% end %>
+          </div>
+          <div class="mt-5 pt-4 border-t border-line-soft flex items-baseline justify-between">
+            <span class="text-hl-12 text-muted-4 italic"><%= role %></span>
+            <span class="text-hl-15 font-semibold text-ink"><%= name %></span>
+          </div>
+        </div>
+      <% end %>
     </div>
   </div>
 </section>
 
-
-<%# ========== 8. FAQ：AI 助手 7 问 ========== %>
-<%# ⚠️ 修改此处 FAQ 文案时，请同步更新 application_helper.rb 的 HOME_FAQ_DATA（FAQPage JSON-LD 数据源） %>
-<section class="bg-white">
-  <div class="container-narrow py-16">
-    <div class="label-en">FAQ</div>
-    <h2 class="text-hl-22 font-semibold text-ink mb-8">常见问题</h2>
-
-    <div class="hl-card overflow-hidden hl-faq">
-      <details class="hl-faq-item">
-        <summary>
-          <span class="hl-q-badge">Q</span>
-          <span>适合什么人学习？</span>
-          <span class="hl-faq-icon">+</span>
-        </summary>
-        <div class="hl-faq-content">
-          对未来有更高追求，<strong class="text-ink">希望凭自己的智慧独立去做投资交易</strong>的人。
-          <ul class="my-2">
-            <li class="py-0.5 text-muted relative pl-3.5 list-dot">萌新手：能少走 5 年弯路</li>
-            <li class="py-0.5 text-muted relative pl-3.5 list-dot">多年老手：对比一下，是否殊途同归</li>
-            <li class="py-0.5 text-muted relative pl-3.5 list-dot">所有人：都会成为更好的自己</li>
-          </ul>
-        </div>
-      </details>
-
-      <details class="hl-faq-item">
-        <summary>
-          <span class="hl-q-badge">Q</span>
-          <span>会不会很难？</span>
-          <span class="hl-faq-icon">+</span>
-        </summary>
-        <div class="hl-faq-content">
-          <strong class="text-ink">比想象的简单得多得多。</strong><br>交易无非解决三个问题：
-          <ul class="my-2">
-            <li class="py-0.5 text-muted relative pl-3.5 list-dot">买 / 卖什么？</li>
-            <li class="py-0.5 text-muted relative pl-3.5 list-dot">什么时候买 / 卖？</li>
-            <li class="py-0.5 text-muted relative pl-3.5 list-dot">什么价格买 / 卖？</li>
-          </ul>
-          我会尽量少用金融术语，用文字 + 视频让你轻松易懂。
-        </div>
-      </details>
-
-      <details class="hl-faq-item">
-        <summary>
-          <span class="hl-q-badge">Q</span>
-          <span>能学到什么？</span>
-          <span class="hl-faq-icon">+</span>
-        </summary>
-        <div class="hl-faq-content">
-          <ul>
-            <li class="py-0.5 text-muted relative pl-3.5 list-dot">用简单高效的财务分析方法，找出具备长期上涨潜力的股票</li>
-            <li class="py-0.5 text-muted relative pl-3.5 list-dot">如何等待最佳交易时机的出现</li>
-            <li class="py-0.5 text-muted relative pl-3.5 list-dot">买入、卖出等环节的优化处理</li>
-            <li class="py-0.5 text-muted relative pl-3.5 list-dot">高效率分散投资的方法</li>
-            <li class="py-0.5 text-muted relative pl-3.5 list-dot">避免交易中的各种陷阱</li>
-            <li class="py-0.5 text-muted relative pl-3.5 list-dot">方法也适用于区块链货币交易</li>
-          </ul>
-          我会把它做成一个<strong class="text-ink">持续成长的学习社区</strong>。
-        </div>
-      </details>
-
-      <details class="hl-faq-item">
-        <summary>
-          <span class="hl-q-badge">Q</span>
-          <span>有荐股群吗？</span>
-          <span class="hl-faq-icon">+</span>
-        </summary>
-        <div class="hl-faq-content">
-          HOLDLE有会员微信社区交流群，便于讨论学习和分享方法心得。所有会员朋友都可以加入。<br><strong class="text-ink">但HOLDLE没有“荐股群”！！！</strong><br><br>HOLDLE 不会开任何"每日荐股""牛股推荐"群。目的是<strong class="text-ink">授人以渔</strong>，让你自己能学会一套<strong class="text-ink">长期经过实践检验</strong>的交易方法。<br><br>荐股群容易被不良股票诈骗者利用，用来发布广告，散布错误的短线交易观念。轻信的话，很可能会造成经济损失。
-        </div>
-      </details>
-
-      <details class="hl-faq-item">
-        <summary>
-          <span class="hl-q-badge">Q</span>
-          <span>跟其他投资课程有什么不同？</span>
-          <span class="hl-faq-icon">+</span>
-        </summary>
-        <div class="hl-faq-content">
-          这里不推荐股票、不搞短线交易、不承诺收益。HOLDLE的目标不是"让你在下一笔交易里赚钱"，而是帮你建立一套可以自己用的投资体系——从分析企业到判断价格到管理风险，每一步走明白。
-        </div>
-      </details>
-
-      <details class="hl-faq-item">
-        <summary>
-          <span class="hl-q-badge">Q</span>
-          <span>课程怎么收费？有免费内容先看吗？</span>
-          <span class="hl-faq-icon">+</span>
-        </summary>
-        <div class="hl-faq-content">
-          当前第 1–6 章基础课程免费开放，此外还有大量內容供你了解 HOLDLE 的方法论——包括视频、文章和一些在线工具。AI 助手能帮你快速理解并上手。
-        </div>
-      </details>
-
-      <details class="hl-faq-item">
-        <summary>
-          <span class="hl-q-badge">Q</span>
-          <span>HOLDLE AI 投研助手是什么？</span>
-          <span class="hl-faq-icon">+</span>
-        </summary>
-        <div class="hl-faq-content">
-          基于 HOLDLE 方法论知识库的智能问答服务。<br>
-          接入你常用的 AI 工具（Trae/Codex/Claude/Cursor/WorkBuddy 等）即可提问，它按 HOLDLE 完整方法论回答你。<br><br>
-          它是陪练助手，不是荐股工具——不推荐买卖，不预测涨跌。
-        </div>
-      </details>
-
-      <details class="hl-faq-item">
-        <summary>
-          <span class="hl-q-badge">Q</span>
-          <span>AI 助手和课程是什么关系？</span>
-          <span class="hl-faq-icon">+</span>
-        </summary>
-        <div class="hl-faq-content">
-          课程是系统学习 HOLDLE 方法论的完整体系，必须先学习和理解；<br>
-          AI 助手是你的「随行教练」——学完有不懂的随时问，分析个股时带你按方法论走一遍。<br>
-          先学课程打基础，AI 助手陪你实践。
-        </div>
-      </details>
-
-      <details class="hl-faq-item">
-        <summary>
-          <span class="hl-q-badge">Q</span>
-          <span>AI 助手会荐股吗？</span>
-          <span class="hl-faq-icon">+</span>
-        </summary>
-        <div class="hl-faq-content">
-          不会。HOLDLE 是投资学习社区，分享方法。
-          红线是不荐股、不预测、不承诺收益。
-          它是「学习助手、实战陪练」—— 教你「怎么判断」，不替你做决定。<br><br>
-          如果某次回答像在荐股，那是错误的，请告诉我们改进。
-        </div>
-      </details>
-
-      <details class="hl-faq-item">
-        <summary>
-          <span class="hl-q-badge">Q</span>
-          <span>AI 助手会记录我的问题吗？</span>
-          <span class="hl-faq-icon">+</span>
-        </summary>
-        <div class="hl-faq-content">
-          会记录提问内容，仅用于改进 HOLDLE 知识库和回答质量（内部使用，不对外公开）。详情见 <%= link_to "《隐私政策》", privacy_path, class: "underline underline-offset-2 hover:text-profit transition-colors" %>。
-        </div>
-      </details>
+<%# ========== 9. AI 助手：精简区块 ========== %>
+<section class="bg-bg-soft border-b border-line">
+  <div class="container-narrow py-12">
+    <div class="label-en">AI RESEARCH ASSISTANT</div>
+    <h2 class="text-hl-22 font-semibold text-ink mb-2">HOLDLE AI 投研助手</h2>
+    <p class="text-hl-13 text-muted-3 mb-5 leading-relaxed">
+      把方法论装进你的 AI 工具（WorKBuddy / DSH / 豆包 / Claude / Codex 等）：<br>
+      课程里没学懂的随时问它；想分析的股票，它会帮你分析趋势、价值、风险等。
+    </p>
+    <div class="flex flex-wrap gap-3">
+      <%= link_to "了解 AI 助手", ai_assistant_path, class: "hl-btn hl-btn-primary" %>
+      <%= link_to "从免费课程开始", courses_path, class: "hl-btn hl-btn-line" %>
     </div>
+  </div>
+</section>
+
+<%# ========== 10. begin：开始学习 CTA（旧版深色收尾） ========== %>
+<section class="bg-ink">
+  <div class="container-hl py-20 text-center">
+    <%= link_to courses_path, class: "hl-btn hl-btn-invert inline-flex items-center gap-2 px-10 py-3.5 text-hl-15" do %>
+      开始学习
+      <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/></svg>
+    <% end %>
+    <p class="mt-6 text-hl-13 text-muted-5">HOLD LE 投资交易课</p>
   </div>
 </section>

@@ -5,6 +5,10 @@
     <meta name="description" content="<%= page_description %>">
     <meta name="keywords" content="<%= page_keywords %>">
     <meta name="viewport" content="width=device-width, initial-scale=1">
+    <%# 页面级 robots 控制（opt-in）：页面用 content_for :robots 声明（如 noindex），默认不输出、不影响既有页面 %>
+    <% if content_for?(:robots) %>
+      <meta name="robots" content="<%= yield :robots %>">
+    <% end %>
     <%= csrf_meta_tags %>
     <%= csp_meta_tag %>
     <link rel="canonical" href="https://www.holdle.com<%= request.path %>">
