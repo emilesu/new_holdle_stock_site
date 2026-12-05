@@ -935,7 +935,7 @@
     right: 30px;
     bottom: 40px;
     padding: 12px 20px;
-    background: var(--color-link);
+    background: var(--color-ink);
     color: #fff;
     border-radius: 999px;
     cursor: pointer;
@@ -944,7 +944,7 @@
     transition: background 0.15s ease;
   }
   .message-float:hover {
-    background: var(--color-link-hover);
+    background: var(--color-ink-soft);
   }
   /* 未读回复红点数字徽章 */
   .message-badge {
