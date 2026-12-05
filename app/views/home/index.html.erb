@@ -179,18 +179,19 @@
           <h3 class="text-hl-16 font-semibold text-ink mb-3">
             <%= c[:name] %> <span class="text-muted-4 text-hl-12 font-normal">- <%= c[:code] %></span>
           </h3>
-          <div class="mb-4">
+          <%# min-h 统一表格区高度，使各卡描述起点跨卡对齐；浮动价注释收进表区内 %>
+          <div class="mb-6 min-h-[170px]">
             <% c[:rows].each do |label, value, highlight| %>
               <p class="flex items-baseline justify-between py-1.5 border-b border-line-soft text-hl-13 last:border-b-0">
                 <span class="text-muted-2"><%= label %>：</span>
                 <strong class="<%= highlight ? "profit-up" : "text-ink" %>"><%= value %></strong>
               </p>
             <% end %>
+            <% if c[:float] && (d = @latest_prices[c[:float]]) %>
+              <p class="text-hl-11 text-muted-4 mt-1.5">价格截至 <%= d[:date] %> 收盘，每交易日更新</p>
+            <% end %>
           </div>
-          <% if c[:float] && (d = @latest_prices[c[:float]]) %>
-            <p class="text-hl-11 text-muted-4 -mt-3 mb-4">价格截至 <%= d[:date] %> 收盘，每交易日更新</p>
-          <% end %>
-          <div class="mt-auto space-y-3">
+          <div class="space-y-3">
             <% c[:desc].each do |para| %>
               <p class="text-hl-14 text-muted leading-relaxed"><%= para %></p>
             <% end %>
@@ -326,15 +327,15 @@
     ]]
   ]
   user_said = [
-    ["Toker", "股票交易12年 - 程序员", [
+    ["Toker", "股票交易12年 - 程序员", "testimonial_toker.png", [
       "我算是最早认识大苏和他交易方法的人了！2015年夏天在杭州，他向我解释这些策略时，我觉得非常新奇，和我的交易认知很不一样！但我当时没往心里去。",
       "但是在连续的交易挫折后，我才重新认识到这个方法的真正价值。HOLDLE给我最大的感受，是踏实感，永远知道下一步该怎么做。"
     ]],
-    ["高兰迪", "交易新手 - 也买基金和定投", [
+    ["高兰迪", "交易新手 - 也买基金和定投", "testimonial_gaolandy.png", [
       "我一直认为炒股赚钱，就是要每天坐在电脑前，盯着盘面的价格走势，练就敏锐的洞察力，抓住瞬息变化，不断买进卖出。",
       "但在看了HOLD LE之后我知道，股票获利并不一定来自于每天的价格波动，想获利，需要的是用正确的认知，抓住大概率优势的机会。"
     ]],
-    ["Sean", "股票8年 - HOLDLE会员", [
+    ["Sean", "股票8年 - HOLDLE会员", "testimonial_sean.png", [
       "我是2019年的老会员，一直在用这个策略交易股票，大行情都稳稳踩到。策略其实很简单，但难的是要有耐心，并且要信仰长期主义。这也是很多人坚持不了的原因。你懂就懂了，不懂可能真的永远都不懂不了！",
       "现在大苏设计开发了很多工具，把学习的门槛降低了很多！花几天时间学会它，这笔知识投资很划算！"
     ]]
@@ -358,21 +359,25 @@
   </div>
 </section>
 
-<%# 用户评价：独立浅灰带，与 QA 白底分区；签名式排版（旧图床失效，去圆形占位，用引文+署名落款） %>
+<%# 用户评价：独立浅灰带，与 QA 白底分区；引文 + 头像署名落款 %>
 <section class="bg-bg-soft border-b border-line">
   <div class="container-hl py-20">
     <div class="grid grid-cols-1 md:grid-cols-3 gap-5">
-      <% user_said.each do |name, role, paras| %>
-        <div class="hl-card p-8">
+      <% user_said.each do |name, role, photo, paras| %>
+        <%# flex-1 撑开引文区、签名区沉底，使三张卡的分割线跨卡对齐 %>
+        <div class="hl-card p-8 flex flex-col">
           <div aria-hidden="true" class="text-hl-40 leading-none text-muted-6 mb-2">“</div>
-          <div class="space-y-3.5">
+          <div class="space-y-3.5 flex-1 mb-5">
             <% paras.each do |para| %>
               <p class="text-hl-14 text-muted leading-relaxed"><%= para %></p>
             <% end %>
           </div>
-          <div class="mt-5 pt-4 border-t border-line-soft flex items-baseline justify-between">
-            <span class="text-hl-13 text-muted-3 italic"><%= role %></span>
-            <span class="text-hl-15 font-semibold text-ink"><%= name %></span>
+          <div class="pt-4 border-t border-line-soft flex items-center gap-3">
+            <%= image_tag photo, alt: name, class: "w-11 h-11 rounded object-cover border border-line shrink-0" %>
+            <div class="min-w-0">
+              <span class="text-hl-15 font-semibold text-ink block leading-snug"><%= name %></span>
+              <span class="text-hl-13 text-muted-3 italic"><%= role %></span>
+            </div>
           </div>
         </div>
       <% end %>
