@@ -45,9 +45,9 @@
               prose-p:text-hl-14 prose-p:text-muted prose-p:leading-relaxed
               prose-a:text-link prose-a:no-underline hover:prose-a:text-link-hover
               prose-strong:text-ink prose-strong:font-semibold
-              prose-code:text-hl-13 prose-code:bg-bg-mute prose-code:px-1.5 prose-code:py-0.5 prose-code:rounded prose-code:before:content-none prose-code:after:content-none
-              prose-pre:bg-bg-mute prose-pre:text-ink prose-pre:rounded prose-pre:overflow-x-auto prose-pre:p-4 prose-pre:text-hl-13 prose-pre:leading-relaxed prose-pre:border prose-pre:border-line-soft prose-pre:font-mono
-              prose-table:w-full prose-table:text-hl-13
+              prose-code:text-hl-14 prose-code:bg-bg-mute prose-code:px-1.5 prose-code:py-0.5 prose-code:rounded prose-code:before:content-none prose-code:after:content-none
+              prose-pre:bg-bg-mute prose-pre:text-ink prose-pre:rounded prose-pre:overflow-x-auto prose-pre:p-4 prose-pre:text-hl-14 prose-pre:leading-relaxed prose-pre:border prose-pre:border-line-soft prose-pre:font-mono
+              prose-table:w-full prose-table:text-hl-14
               prose-th:bg-bg-soft prose-th:text-muted-2 prose-th:font-medium prose-th:px-4 prose-th:py-2
               prose-td:px-4 prose-td:py-2 prose-td:border-b prose-td:border-line-soft
               prose-img:rounded prose-img:border prose-img:border-line-soft
@@ -69,7 +69,7 @@
         <% lessons.each do |lesson| %>
           <%= link_to lesson_path(lesson), class: 'flex items-center gap-3 px-6 sm:px-8 py-3 hover:bg-bg-soft transition-colors' do %>
             <span class="shrink-0 w-8 text-right font-mono text-hl-12 text-muted-4"><%= lesson.sort_num %></span>
-            <span class="flex-1 min-w-0 text-hl-13 text-muted hover:text-ink transition-colors font-semibold"><%= lesson.title %></span>
+            <span class="flex-1 min-w-0 text-hl-14 text-muted hover:text-ink transition-colors font-semibold"><%= lesson.title %></span>
             <span class="shrink-0 inline-flex px-2 py-0.5 text-hl-11 font-medium bg-bg-mute text-muted-3 border border-line-soft rounded"><%= access_level_badge_label(lesson.effective_access_level) %></span>
           <% end %>
         <% end %>

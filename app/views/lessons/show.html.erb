@@ -38,9 +38,9 @@
         prose-p:text-hl-14 prose-p:text-muted prose-p:leading-relaxed
         prose-a:text-link prose-a:no-underline hover:prose-a:text-link-hover
         prose-strong:text-ink prose-strong:font-semibold
-        prose-code:text-hl-13 prose-code:bg-bg-mute prose-code:px-1.5 prose-code:py-0.5 prose-code:rounded prose-code:before:content-none prose-code:after:content-none
-        prose-pre:bg-bg-mute prose-pre:text-ink prose-pre:rounded prose-pre:overflow-x-auto prose-pre:p-4 prose-pre:text-hl-13 prose-pre:leading-relaxed prose-pre:border prose-pre:border-line-soft prose-pre:font-mono
-        prose-table:w-full prose-table:text-hl-13
+        prose-code:text-hl-14 prose-code:bg-bg-mute prose-code:px-1.5 prose-code:py-0.5 prose-code:rounded prose-code:before:content-none prose-code:after:content-none
+        prose-pre:bg-bg-mute prose-pre:text-ink prose-pre:rounded prose-pre:overflow-x-auto prose-pre:p-4 prose-pre:text-hl-14 prose-pre:leading-relaxed prose-pre:border prose-pre:border-line-soft prose-pre:font-mono
+        prose-table:w-full prose-table:text-hl-14
         prose-th:bg-bg-soft prose-th:text-muted-2 prose-th:font-medium prose-th:px-4 prose-th:py-2
         prose-td:px-4 prose-td:py-2 prose-td:border-b prose-td:border-line-soft
         prose-img:rounded prose-img:border prose-img:border-line-soft prose-img:mx-auto
@@ -59,13 +59,13 @@
     <% next_lesson = idx && idx < ordered.size - 1 ? ordered[idx + 1] : nil %>
     <div class="hl-card px-6 sm:px-8 py-4 flex items-center justify-between">
       <% if prev_lesson %>
-        <%= link_to "← #{prev_lesson.title}", lesson_path(prev_lesson), class: 'text-hl-13 text-muted hover:text-link transition-colors truncate max-w-[45%]' %>
+        <%= link_to "← #{prev_lesson.title}", lesson_path(prev_lesson), class: 'text-hl-14 text-muted hover:text-link transition-colors truncate max-w-[45%]' %>
       <% else %>
         <span></span>
       <% end %>
 
       <% if next_lesson %>
-        <%= link_to "#{next_lesson.title} →", lesson_path(next_lesson), class: 'text-hl-13 text-muted hover:text-link transition-colors truncate max-w-[45%]' %>
+        <%= link_to "#{next_lesson.title} →", lesson_path(next_lesson), class: 'text-hl-14 text-muted hover:text-link transition-colors truncate max-w-[45%]' %>
       <% else %>
         <span></span>
       <% end %>
