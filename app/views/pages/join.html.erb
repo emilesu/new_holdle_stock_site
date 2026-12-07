@@ -43,13 +43,13 @@
       </div>
       <%# 视频源切换按钮 %>
       <div class="mt-3 flex items-center gap-2">
-        <button type="button" data-video-player-target="source" data-active="true"
+        <button type="button" data-video-player-target="source" aria-pressed="true"
                 data-action="click->video-player#switchSource"
                 data-video-player-url-param="<%= join_video_bilibili_url %>"
                 class="px-4 py-1.5 text-hl-13 border rounded transition-colors cursor-pointer bg-ink text-white border-ink data-[active=false]:bg-white data-[active=false]:text-muted-2 data-[active=false]:border-line data-[active=false]:hover:border-ink data-[active=false]:hover:text-ink">
           B站观看
         </button>
-        <button type="button" data-video-player-target="source" data-active="false"
+        <button type="button" data-video-player-target="source" aria-pressed="false"
                 data-action="click->video-player#switchSource"
                 data-video-player-url-param="<%= join_video_youtube_url %>"
                 class="px-4 py-1.5 text-hl-13 border rounded transition-colors cursor-pointer bg-white text-muted-2 border-line hover:border-ink hover:text-ink data-[active=true]:bg-ink data-[active=true]:text-white data-[active=true]:border-ink">
