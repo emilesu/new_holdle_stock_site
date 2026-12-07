@@ -26,20 +26,36 @@
       </div>
     </div>
 
-    <%# 右栏：会员介绍视频（封面占位 → 点击注入 <video> 直接播放 MP4 直链） %>
-    <div class="relative aspect-video bg-bg-mute border border-line rounded overflow-hidden"
-         data-controller="video-player"
-         data-video-player-video-url-value="<%= join_video_url %>"
+    <%# 右栏：会员介绍视频（B站 / YouTube 双源，默认 B站；封面占位 → 点击注入 iframe 懒加载播放） %>
+    <div data-controller="video-player"
+         data-video-player-video-url-value="<%= join_video_bilibili_url %>"
          data-video-player-title-value="HOLDLE 会员介绍视频">
-      <div data-video-player-target="cover" class="absolute inset-0 flex items-center justify-center">
-        <%= image_tag join_video_cover_url, alt: "HOLDLE 会员介绍视频封面", class: "w-full h-full object-cover" %>
-        <button type="button" data-action="click->video-player#play"
-                class="absolute bottom-4 left-4 w-24 h-24 flex items-center justify-center bg-white/30 border border-white/60 rounded-full text-ink backdrop-blur-sm hover:bg-white/70 hover:border-ink cursor-pointer transition-colors"
-                aria-label="播放会员介绍视频">
-          <svg class="w-10 h-10 ml-1.5" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>
+      <div class="relative aspect-video bg-bg-mute border border-line rounded overflow-hidden">
+        <div data-video-player-target="cover" class="absolute inset-0 flex items-center justify-center">
+          <%= image_tag join_video_cover_url, alt: "HOLDLE 会员介绍视频封面", class: "w-full h-full object-cover" %>
+          <button type="button" data-action="click->video-player#play"
+                  class="absolute bottom-4 left-4 w-24 h-24 flex items-center justify-center bg-white/30 border border-white/60 rounded-full text-ink backdrop-blur-sm hover:bg-white/70 hover:border-ink cursor-pointer transition-colors"
+                  aria-label="播放会员介绍视频">
+            <svg class="w-10 h-10 ml-1.5" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>
+          </button>
+        </div>
+        <div data-video-player-target="player" class="hidden absolute inset-0"></div>
+      </div>
+      <%# 视频源切换按钮 %>
+      <div class="mt-3 flex items-center gap-2">
+        <button type="button" data-video-player-target="source" data-active="true"
+                data-action="click->video-player#switchSource"
+                data-video-player-url-param="<%= join_video_bilibili_url %>"
+                class="px-4 py-1.5 text-hl-13 border rounded transition-colors cursor-pointer bg-ink text-white border-ink data-[active=false]:bg-white data-[active=false]:text-muted-2 data-[active=false]:border-line data-[active=false]:hover:border-ink data-[active=false]:hover:text-ink">
+          B站观看
+        </button>
+        <button type="button" data-video-player-target="source" data-active="false"
+                data-action="click->video-player#switchSource"
+                data-video-player-url-param="<%= join_video_youtube_url %>"
+                class="px-4 py-1.5 text-hl-13 border rounded transition-colors cursor-pointer bg-white text-muted-2 border-line hover:border-ink hover:text-ink data-[active=true]:bg-ink data-[active=true]:text-white data-[active=true]:border-ink">
+          YouTube 观看
         </button>
       </div>
-      <div data-video-player-target="player" class="hidden absolute inset-0"></div>
     </div>
   </div>
 </section>
