@@ -262,7 +262,7 @@
         <% end %>
 
         <% if @quarter_columns.any? %>
-          <p class="text-hl-11 text-muted-4 px-1">右侧两列为报告期累计口径同比（左：去年同期同一期次，右：最近一期季报，年报期次已在左侧列展示）；周转率类指标为报告期累计值，未做年化。</p>
+          <p class="text-hl-13 text-muted-4 px-1">右侧两列为报告期累计口径同比（左：去年同期同一期次，右：最近一期季报，年报期次已在左侧列展示）；周转率类指标为报告期累计值，未做年化。</p>
         <% end %>
       </div>
 
@@ -617,7 +617,7 @@ document.addEventListener('turbo:load', function() {
       interpretation.innerHTML = order.map(key => {
         if (data.interpretation[key]) {
           return `
-            <div class="text-hl-11 text-muted-2 py-1">
+            <div class="text-hl-14 text-muted-2 py-1">
               <span class="text-muted-3 font-medium">${labels[key]}：</span>
               ${data.interpretation[key]}
             </div>
@@ -826,19 +826,19 @@ document.addEventListener('turbo:load', function() {
         </div>
       </div>
 
-      <p id="indicator-scope-note" class="hidden text-hl-11 text-muted-4 mb-4 md:mb-6">季报为报告期累计口径，不同期次的数值不可直接比较。点位颜色区分类型：蓝色=一季报、红色=中报、绿色=三季报。</p>
+      <p id="indicator-scope-note" class="hidden text-hl-13 text-muted-4 mb-4 md:mb-6">季报为报告期累计口径，不同期次的数值不可直接比较。点位颜色区分类型：蓝色=一季报、红色=中报、绿色=三季报。</p>
 
       <div id="content-container" class="overflow-hidden">
         <div class="mb-4 md:mb-6">
           <h4 class="font-semibold text-muted text-hl-13 mb-2 md:mb-3 truncate">指标定义</h4>
-          <p id="indicator-description" class="text-muted-2 text-hl-11 leading-relaxed" style="word-break: break-word; hyphens: auto;"></p>
+          <p id="indicator-description" class="text-muted-2 text-hl-14 leading-relaxed" style="word-break: break-word; hyphens: auto;"></p>
         </div>
         
         <div class="h-px bg-line-soft mb-4 md:mb-6"></div>
         
         <div class="mb-4 md:mb-6">
           <h4 class="font-semibold text-muted text-hl-13 mb-2 md:mb-3 truncate">计算公式</h4>
-          <div id="indicator-formula" class="text-muted-2 text-hl-11 font-mono p-3 bg-bg-mute rounded overflow-x-auto break-all overflow-y-hidden"></div>
+          <div id="indicator-formula" class="text-muted-2 text-hl-13 font-mono p-3 bg-bg-mute rounded overflow-x-auto break-all overflow-y-hidden"></div>
         </div>
         
         <div class="h-px bg-line-soft mb-4 md:mb-6"></div>
