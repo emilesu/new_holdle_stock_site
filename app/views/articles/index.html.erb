@@ -5,7 +5,7 @@
   <div class="container-narrow-flush">
     <div class="label-en px-6 md:px-0">ARTICLES - HOLDLE-AI REVIEW</div>
     <h1 class="text-hl-22 font-semibold text-ink mb-2 px-6 md:px-0">HOLDLE-AI-投研</h1>
-    <p class="text-hl-13 text-muted-3 mb-7 px-6 md:px-0">由课程知识库搭建的 HOLDLE-AI 投研分析，帮助你更好地理解操作细节，和HOLDLE的实战价值。</p>
+    <p class="text-hl-14 text-muted-3 mb-7 px-6 md:px-0">由课程知识库搭建的 HOLDLE-AI 投研分析，帮助你更好地理解操作细节，和HOLDLE的实战价值。</p>
 
     <div class="grid grid-cols-1 gap-6 md:gap-4">
       <% @articles.each do |article| %>
@@ -18,7 +18,7 @@
               <% end %>
             </div>
             <% if article.summary.present? %>
-              <p class="text-hl-13 text-muted line-clamp-2"><%= article.summary %></p>
+              <p class="text-hl-14 text-muted line-clamp-2"><%= article.summary %></p>
             <% end %>
             <% if article.published_at.present? %>
               <div class="mt-3 text-hl-12 text-muted-4">
