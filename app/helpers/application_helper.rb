@@ -25,6 +25,24 @@ module ApplicationHelper
     content_for(:page_keywords, kw)
   end
 
+  # ── return_to 清洗 ────────────────────────────────
+  # 登录页「立即注册」与注册页「立即登录」链接会把当前 params[:return_to] 原样再包一层往下传。
+  # AI 客户端在两页间来回跳转时，URL 指数膨胀（2026-12-08 事故：单 URL 嵌套 20+ 层、
+  # 每条日志数 KB、nginx 日志 1.1G/天）。此处逐层解码 return_to 取最内层真实目标
+  # （如 /stocks/SH688188），既掐断膨胀又保留「登录/注册后跳回原页」的体验；
+  # 最内层仍指向 /users/ 自身时返回 nil，链接不带 return_to，彻底终止循环。
+  def clean_return_to_param
+    value = params[:return_to].to_s
+    30.times do
+      break unless value.start_with?("/users/")
+      query = value.split("?", 2)[1].to_s
+      nested = Array(Rack::Utils.parse_query(query)["return_to"]).last
+      break if nested.blank?
+      value = nested
+    end
+    value.start_with?("/users/") ? nil : value.presence
+  end
+
   # 渲染静态 Markdown 内容（关于页等），渲染后做白名单 sanitize 防 XSS
   def markdown_render(source)
     sanitize MarkdownRenderer.render(source), tags: %w[p a img ul ol li h1 h2 h3 h4 h5 h6 pre code blockquote table thead tbody tr th td strong em br hr span div], attributes: %w[href src alt class id target rel width height]
