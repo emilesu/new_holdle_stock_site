@@ -127,6 +127,14 @@
   }
 }
 
+/* 首页移动端横向滑动卡片：隐藏滚动条，滑动浏览提示由文案承担 */
+@utility scrollbar-none {
+  scrollbar-width: none;
+  &::-webkit-scrollbar {
+    display: none;
+  }
+}
+
 /* 大写英文小标签 */
 @utility label-en {
   font-size: 11px;
