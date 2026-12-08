@@ -1,5 +1,5 @@
 <% set_page_title "选择 AI 投研助手·加入HOLDLE会员" %>
-<% set_page_description "新用户免费 15 次体验；268 元课程学员解锁金字塔 + 学员课程；468 元会员进阶实战 + AI 长期使用。" %>
+<% set_page_description "新用户免费 15 次体验；268 元课程学员解锁金字塔 + 学员课程；398 元会员进阶实战 + AI 长期使用（原价 468 元，限时优惠）。" %>
 
 <%# 三档在售套餐；member_from_student 为学员补差专用，不在网格展示（会员卡 CTA 处按身份替换） %>
 <% plans = Plan.active.where.not(plan_code: "member_from_student").order(:price_cents) %>
@@ -15,7 +15,7 @@
     </h1>
     <p class="text-hl-14 text-muted max-w-2xl mx-auto leading-relaxed mb-8">
       新用户 <span class="text-ink font-medium">15 次免费体验</span>，先试再买；<br />
-      268 元课程学员 = 金字塔全解锁 + 学员课程；468 元会员 = 进阶实战 + AI 长期使用（学员补差价仅 200）。
+      268 元课程学员 = 金字塔全解锁 + 学员课程；398 元会员 = 进阶实战 + AI 长期使用（学员补差价仅 130）。
     </p>
 
     <% if current_user && current_user.api_keys.active.any? %>
@@ -44,7 +44,7 @@
         "个股详情页金字塔分 + 行业金字塔对比",
         "学员档交易课 + 学员档文章（持续更新）",
         "AI 助手 15 次（与免费体验同档，不含长期使用）",
-        "后续升会员仅需<span class='text-ink font-medium'>补差价 ¥200</span>"
+        "后续升会员仅需<span class='text-ink font-medium'>补差价 ¥130</span>"
       ],
       "member_permanent" => [
         "AI 助手<span class='text-ink font-medium'>长期</span>使用",
@@ -74,11 +74,17 @@
             <%= plan.plan_code == "welcome" ? "注册即送" : "一次付费" %>
           </p>
 
-          <div class="flex items-baseline gap-1 mb-4">
+          <div class="flex items-baseline gap-1.5 mb-4 flex-wrap">
             <span class="text-hl-22 font-bold text-ink">
               <%= plan.price_cents.zero? ? "免费" : "¥#{format('%g', plan.price_yuan)}" %>
             </span>
-            <% unless plan.price_cents.zero? %>
+            <% if plan.plan_code == "member_permanent" %>
+              <%# 锚定原价划线 + 限时优惠标签，营造折扣感；调价时同步更新此锚定价 %>
+              <span class="text-hl-13 text-muted-3 line-through">¥468</span>
+              <span class="text-hl-11 text-profit border border-profit px-1.5 py-0.5 font-medium">限时优惠</span>
+            <% elsif plan.price_cents.zero? %>
+              <span class="text-hl-12 text-muted-3">注册即送</span>
+            <% else %>
               <span class="text-hl-12 text-muted-3">一次付费，长期使用</span>
             <% end %>
           </div>
@@ -140,7 +146,7 @@
           <span>免费体验和会员有什么区别？</span>
           <span class="hl-faq-icon">+</span>
         </summary>
-        <div class="hl-faq-content">免费体验 15 次，适合先试用；268 元课程学员 = 金字塔全解锁 + 学员课程/文章（AI 仍 15 次）；468 元 HOLDLE 会员一次付费 = AI 助手长期使用 + 进阶实战全解锁 + 会员交流群，适合长期学习者。</div>
+        <div class="hl-faq-content">免费体验 15 次，适合先试用；268 元课程学员 = 金字塔全解锁 + 学员课程/文章（AI 仍 15 次）；398 元 HOLDLE 会员一次付费 = AI 助手长期使用 + 进阶实战全解锁 + 会员交流群，适合长期学习者（原价 468 元，限时优惠中）。</div>
       </details>
 
       <details class="hl-faq-item">
@@ -149,7 +155,7 @@
           <span>先买了学员，后面想升会员怎么办？</span>
           <span class="hl-faq-icon">+</span>
         </summary>
-        <div class="hl-faq-content">268 元学员权益永久有效；升级会员只需补差价 200 元（合计与直接入会相同），268 全额抵扣，不重复付费。</div>
+        <div class="hl-faq-content">268 元学员权益永久有效；升级会员只需补差价 130 元（合计与直接入会相同），268 全额抵扣，不重复付费。</div>
       </details>
 
       <details class="hl-faq-item">

@@ -40,6 +40,17 @@
             <span class="text-ink font-medium">微信支付 / 支付宝</span>
           </div>
           <div class="w-full h-px bg-line"></div>
+          <% if @plan.plan_code == "member_permanent" %>
+            <%# 锚定原价划线 + 已省金额，营造折扣感；调价时同步更新原价锚定 ¥468 %>
+            <div class="flex justify-between text-hl-12 text-muted-3">
+              <span>原价</span>
+              <span class="line-through">¥468</span>
+            </div>
+            <div class="flex justify-between text-hl-12 text-profit font-medium">
+              <span>限时优惠</span>
+              <span>已省 ¥<%= (46800 - @plan.price_cents) / 100 %></span>
+            </div>
+          <% end %>
           <div class="flex justify-between text-hl-16">
             <span class="text-ink font-semibold">合计</span>
             <span class="text-profit font-bold">¥<%= @plan.price_cents / 100 %></span>

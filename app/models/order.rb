@@ -59,7 +59,7 @@ class Order < ApplicationRecord
     end
   end
 
-  # 468：已有 active key → 转无限（key 不变）；无 → 生成会员 key
+  # 398：已有 active key → 转无限（key 不变）；无 → 生成会员 key
   def grant_or_convert_member_key!
     key = user.api_keys.active.first
     key ? key.convert_to_member! : ApiKey.generate!(user: user, plan: Plan.find_by!(plan_code: "member_permanent"))

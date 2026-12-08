@@ -4,9 +4,9 @@ class OrderTest < ActiveSupport::TestCase
   setup do
     Plan.create!(plan_code: "welcome", name: "新用户体验", price_cents: 0, quota: 15)
     Plan.create!(plan_code: "starter", name: "尝鲜包", price_cents: 500, quota: 20)
-    Plan.create!(plan_code: "member_permanent", name: "永久会员", price_cents: 46_800, quota: nil, is_member_upgrade: true)
+    Plan.create!(plan_code: "member_permanent", name: "永久会员", price_cents: 39_800, quota: nil, is_member_upgrade: true)
     Plan.create!(plan_code: "student_course", name: "HOLDLE-课程学员", price_cents: 26_800, quota: 15, is_student_upgrade: true)
-    Plan.create!(plan_code: "member_from_student", name: "HOLDLE-会员（学员补差价）", price_cents: 20_000, quota: nil, is_member_upgrade: true)
+    Plan.create!(plan_code: "member_from_student", name: "HOLDLE-会员（学员补差价）", price_cents: 13_000, quota: nil, is_member_upgrade: true)
   end
 
   def build_order(user, plan_code: "starter", quota: 20)
@@ -53,7 +53,7 @@ class OrderTest < ActiveSupport::TestCase
     assert_equal 30, first_key.reload.quota_remaining, "次数应叠加到现有 key"
   end
 
-  test "购买 468：无 key 用户生成无限次会员 key 并升级会员" do
+  test "购买 398：无 key 用户生成无限次会员 key 并升级会员" do
     user = users(:one)
 
     order = build_order(user, plan_code: "member_permanent", quota: nil)
@@ -65,7 +65,7 @@ class OrderTest < ActiveSupport::TestCase
     assert_nil key.quota_remaining, "会员 key 应为无限次"
   end
 
-  test "购买 468：已有有限次 key 转为无限次（同一把 key）" do
+  test "购买 398：已有有限次 key 转为无限次（同一把 key）" do
     user = users(:one)
     plain = "hl_" + SecureRandom.hex(8)
     first_key = ApiKey.create!(

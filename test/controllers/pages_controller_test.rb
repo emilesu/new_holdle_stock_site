@@ -4,12 +4,12 @@ class PagesControllerTest < ActionDispatch::IntegrationTest
   include Devise::Test::IntegrationHelpers
 
   test "join 页公开可访问，渲染动态定价与教程链接" do
-    Plan.create!(plan_code: "member_permanent", name: "永久会员", price_cents: 46800, quota: nil, active: true, is_member_upgrade: true)
+    Plan.create!(plan_code: "member_permanent", name: "永久会员", price_cents: 39800, quota: nil, active: true, is_member_upgrade: true)
     get join_path
     assert_response :success
     assert_match "免费送 15 次体验", response.body
     # 定价卡标题按 plan_code 简称渲染（会员），全称 name 不外显；断言动态价格与 CTA 证明套餐已进网格
-    assert_match "¥468", response.body
+    assert_match "¥398", response.body
     assert_match "开通会员", response.body
     assert_select "a[href='/ai-assistant']", text: "AI使用教程"
   end
@@ -27,7 +27,7 @@ class PagesControllerTest < ActionDispatch::IntegrationTest
   end
 
   test "plans 页有套餐时渲染卡片，登录用户显示当前 key 状态" do
-    Plan.create!(plan_code: "member_permanent", name: "永久会员", price_cents: 46800, quota: nil, active: true, is_member_upgrade: true)
+    Plan.create!(plan_code: "member_permanent", name: "永久会员", price_cents: 39800, quota: nil, active: true, is_member_upgrade: true)
     user = users(:one)
     ApiKey.create!(
       user: user,

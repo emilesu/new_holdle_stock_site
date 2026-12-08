@@ -9,7 +9,7 @@ namespace :mcp do
       { plan_code: "starter",          name: "尝鲜包",     price_cents: 500,  quota: 20,  is_member_upgrade: false },
       { plan_code: "light",            name: "轻量包",     price_cents: 2000, quota: 90,  is_member_upgrade: false },
       { plan_code: "standard",         name: "标准包",     price_cents: 10000, quota: 500, is_member_upgrade: false },
-      { plan_code: "member_permanent", name: "永久会员",   price_cents: 46800, quota: nil, is_member_upgrade: true }
+      { plan_code: "member_permanent", name: "永久会员",   price_cents: 39800, quota: nil, is_member_upgrade: true }
     ]
 
     plans.each do |p|

@@ -84,7 +84,7 @@ class ApiKey < ApplicationRecord
     update!(status: "active", disabled_reason: nil)
   end
 
-  # T7 Phase2：购买 468 升会员后，把现有 active key 转为无限次（key 不变，用户无感）
+  # T7 Phase2：购买 398 升会员后，把现有 active key 转为无限次（key 不变，用户无感）
   def convert_to_member!
     update!(plan_code: "member_permanent", quota_remaining: nil, quota_total: 0, disabled_reason: nil)
   end

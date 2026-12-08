@@ -6,7 +6,7 @@ class User < ApplicationRecord
   # 内容权限阶梯（access_level 与本组常量同义：数值越大要求身份越高）
   TIER_VISITOR = 0 # 访客
   TIER_STUDENT = 1 # 课程学员（268）
-  TIER_MEMBER  = 2 # 会员（468）
+  TIER_MEMBER  = 2 # 会员（398）
 
   enum role: {
     user: "user",

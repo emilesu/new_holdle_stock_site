@@ -7,9 +7,9 @@ class OrdersControllerTest < ActionDispatch::IntegrationTest
   setup do
     sign_in users(:one)
     Plan.create!(plan_code: "starter", name: "尝鲜包", price_cents: 500, quota: 20)
-    Plan.create!(plan_code: "member_permanent", name: "永久会员", price_cents: 46_800, quota: nil, is_member_upgrade: true)
+    Plan.create!(plan_code: "member_permanent", name: "永久会员", price_cents: 39_800, quota: nil, is_member_upgrade: true)
     Plan.create!(plan_code: "student_course", name: "HOLDLE-课程学员", price_cents: 26_800, quota: 15, is_student_upgrade: true)
-    Plan.create!(plan_code: "member_from_student", name: "HOLDLE-会员（学员补差价）", price_cents: 20_000, quota: nil, is_member_upgrade: true)
+    Plan.create!(plan_code: "member_from_student", name: "HOLDLE-会员（学员补差价）", price_cents: 13_000, quota: nil, is_member_upgrade: true)
   end
 
   # 应用初始化定义的 ALIPAY_CLIENT 是顶层常量（Object::ALIPAY_CLIENT）。个别用例会把
@@ -25,7 +25,7 @@ class OrdersControllerTest < ActionDispatch::IntegrationTest
     assert_match "尝鲜包", response.body
   end
 
-  test "缺省 plan 走 468 永久会员（主推入口）" do
+  test "缺省 plan 走 398 永久会员（主推入口）" do
     get new_order_path
     assert_response :success
     assert_match "永久会员", response.body
@@ -52,7 +52,7 @@ class OrdersControllerTest < ActionDispatch::IntegrationTest
     assert_match(/无需重复购买/, flash[:notice])
   end
 
-  test "学员可访问补差档下单页并显示 200" do
+  test "学员可访问补差档下单页并显示 130" do
     users(:one).update!(role: :student)
     get new_order_path(plan: "member_from_student")
     assert_response :success
@@ -202,7 +202,7 @@ class OrdersControllerTest < ActionDispatch::IntegrationTest
     assert_equal "https://openapi.alipay.com/gateway.do?app_id=wap", order.code_url
   end
 
-  test "支付宝未配置（ALIPAY_CLIENT 为 nil）时提交，重定向回带 plan 的下单页而非回退 468（回归）" do
+  test "支付宝未配置（ALIPAY_CLIENT 为 nil）时提交，重定向回带 plan 的下单页而非回退高价（回归）" do
     # 在控制器命名空间内显式遮蔽 ALIPAY_CLIENT 为 nil（与 stub_alipay_client 同模式），
     # 使 unless ALIPAY_CLIENT 触发「未配置」分支
     OrdersController.send(:remove_const, :ALIPAY_CLIENT) if OrdersController.const_defined?(:ALIPAY_CLIENT, false)
@@ -216,7 +216,7 @@ class OrdersControllerTest < ActionDispatch::IntegrationTest
 
     # 不应创建订单（未配置直接返回）
     assert_equal 0, users(:one).orders.where(payment_method: "alipay_page").count
-    # 重定向到带 plan=starter 的下单页（而非回退 468 / 无参罕见页）
+    # 重定向到带 plan=starter 的下单页（而非回退高价 / 无参罕见页）
     assert_redirected_to new_order_path(plan: "starter")
   end
 end
