@@ -172,8 +172,6 @@
   <div class="container-hl py-20">
     <div class="label-en text-center">HISTORICAL CASES</div>
     <h2 class="text-hl-22 font-semibold text-ink mb-8 text-center">绝不会错过这些大机会</h2>
-    <%# 移动端滑动提示：横滑轮播仅手机端生效 %>
-    <p class="sm:hidden text-hl-12 text-muted-4 text-center -mt-4 mb-4">← 左右滑动查看全部 <%= cases.size %> 个案例 →</p>
 
     <%# 移动端：横向 snap 滑动浏览，避免 8 张卡纵向堆叠导致超长下拉；sm+ 恢复网格 %>
     <div class="scrollbar-none -mx-6 px-6 flex gap-5 overflow-x-auto snap-x snap-mandatory
@@ -366,9 +364,6 @@
 <%# 用户评价：独立浅灰带，与 QA 白底分区；引文 + 头像署名落款 %>
 <section class="bg-bg-soft border-b border-line">
   <div class="container-hl py-20">
-    <%# 移动端滑动提示：横滑轮播仅手机端生效 %>
-    <p class="md:hidden text-hl-12 text-muted-4 text-center mb-4">← 左右滑动查看全部评价 →</p>
-
     <%# 移动端：横向 snap 滑动浏览；md+ 恢复三列网格 %>
     <div class="scrollbar-none -mx-6 px-6 flex gap-5 overflow-x-auto snap-x snap-mandatory
                 md:mx-0 md:px-0 md:grid md:grid-cols-3 md:overflow-visible">
