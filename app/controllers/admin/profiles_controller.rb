@@ -5,7 +5,7 @@ module Admin
 
     MARKET_LABELS = { "CN" => "A股", "HK" => "港股", "US" => "美股" }.freeze
     TIME_RANGES = { "7d" => "最近 7 天", "30d" => "最近 30 天", "90d" => "最近 90 天" }.freeze
-    BULK_PUBLISH_LIMIT = 20 # 批量发布单批上限（信任模型要求逐条确认，不做大水漫灌）
+    BULK_PUBLISH_LIMIT = 50 # 批量发布单批上限（信任模型要求逐条确认，不做大水漫灌）
 
     def index
       @q = params[:q].to_s.strip

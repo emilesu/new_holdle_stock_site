@@ -284,7 +284,7 @@ class Admin::ProfilesControllerTest < ActionDispatch::IntegrationTest
     sign_in @admin
     post bulk_review_admin_profiles_path, params: { ids: ids + [draft.id] }
     assert_response :unprocessable_content
-    assert_includes response.body, "将发布（20 条）"
+    assert_includes response.body, "将发布（#{Admin::ProfilesController::BULK_PUBLISH_LIMIT} 条）"
     assert_includes response.body, "已排除（1 条"
   end
 
