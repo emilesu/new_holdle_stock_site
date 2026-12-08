@@ -32,7 +32,8 @@ module ApplicationHelper
   # （如 /stocks/SH688188），既掐断膨胀又保留「登录/注册后跳回原页」的体验；
   # 最内层仍指向 /users/ 自身时返回 nil，链接不带 return_to，彻底终止循环。
   def clean_return_to_param
-    value = params[:return_to].to_s
+    # Array(...) 防御：params 值被程序化注入为数组时取首个，避免 Array#to_s 产生垃圾值
+    value = Array(params[:return_to]).first.to_s
     30.times do
       break unless value.start_with?("/users/")
       query = value.split("?", 2)[1].to_s

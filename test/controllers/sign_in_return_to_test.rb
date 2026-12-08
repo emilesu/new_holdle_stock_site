@@ -72,6 +72,32 @@ class SignInReturnToTest < ActionDispatch::IntegrationTest
   end
 end
 
+# 登录/注册互跳链接的 return_to 清洗（2026-12-08 事故回归测试：
+# AI 客户端在两页间死循环时，互跳链接把当前 URL 再包一层，URL 指数膨胀）
+class CleanReturnToLinkTest < ActionDispatch::IntegrationTest
+  test "互跳链接剥出嵌套 return_to 的最内层目标，URL 不再膨胀" do
+    deep = 20.times.inject("/stocks/SH688188") { |acc, _| "/users/sign_up?return_to=#{Rack::Utils.escape(acc)}" }
+    get new_user_session_path(return_to: deep)
+    assert_response :success
+    # 注册链接的 return_to 应直接是股票页，而不是再嵌套一层登录页 URL
+    assert_includes response.body, "return_to=%2Fstocks%2FSH688188"
+    assert_not_includes response.body, "return_to=%2Fusers%2Fsign_up%3F"
+  end
+
+  test "互跳链接对指向登录注册自身的 return_to 不再传播" do
+    get new_user_session_path(return_to: new_user_session_path)
+    assert_response :success
+    assert_includes response.body, 'href="/users/sign_up"'
+    assert_not_includes response.body, 'href="/users/sign_up?'
+  end
+
+  test "正常站内目标原样透传，保留登录后跳回原页" do
+    get new_user_session_path(return_to: "/join")
+    assert_response :success
+    assert_includes response.body, "return_to=%2Fjoin"
+  end
+end
+
 # 第三方登录（微信 / Google）回调同样要回到来源页
 class OAuthReturnToTest < ActionDispatch::IntegrationTest
   setup do
