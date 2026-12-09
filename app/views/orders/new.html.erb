@@ -117,13 +117,13 @@
               <span class="text-hl-14 font-medium text-ink">微信支付</span>
               <span class="text-hl-12 text-muted-4 ml-auto">微信扫码 / 微信内拉起</span>
             </label>
-            <label class="hl-card flex items-center gap-3 px-4 py-3 cursor-pointer" data-payment-label="alipay">
+            <label class="hl-card flex items-center gap-3 px-4 py-3 <%= 'mb-3' if @plan.price_cents_usd.present? && paypal_enabled? %> cursor-pointer" data-payment-label="alipay">
               <input type="radio" name="payment_method" value="alipay" class="accent-ink">
               <span class="text-hl-14 font-medium text-ink">支付宝</span>
               <span class="text-hl-12 text-muted-4 ml-auto">支付宝扫码 / 唤起支付宝 App</span>
             </label>
             <% if @plan.price_cents_usd.present? && paypal_enabled? %>
-              <%# PayPal：仅开放了美元价的套餐显示（member_permanent / student_course），凭证未配置时隐藏 %>
+              <%# PayPal：仅开放了美元价的套餐显示（member_permanent / student_course / member_from_student），凭证未配置时隐藏 %>
               <label class="hl-card flex items-center gap-3 px-4 py-3 cursor-pointer" data-payment-label="paypal">
                 <input type="radio" name="payment_method" value="paypal" class="accent-ink">
                 <span class="text-hl-14 font-medium text-ink">PayPal</span>
