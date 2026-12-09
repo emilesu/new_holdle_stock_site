@@ -10,7 +10,9 @@
     // 选中 PayPal 时合计切换为美元价，人民币专属行（原价/优惠）隐藏
     function updateAmount() {
       if (!totalEl) return;
-      var paypalSelected = document.querySelector('input[name="payment_method"][value="paypal"]').checked;
+      // PayPal radio 可能不存在（无美元价套餐/未配置凭证），必须判空
+      var paypalRadio = document.querySelector('input[name="payment_method"][value="paypal"]');
+      var paypalSelected = !!(paypalRadio && paypalRadio.checked);
       if (paypalSelected && totalEl.dataset.priceUsd) {
         totalEl.textContent = '$' + totalEl.dataset.priceUsd;
         if (payAmountEl) payAmountEl.textContent = '$' + totalEl.dataset.priceUsd;

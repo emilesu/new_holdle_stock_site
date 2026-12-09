@@ -89,7 +89,7 @@
           <td class="font-mono text-hl-12"><%= order.order_no %></td>
           <td><%= order.user.nickname %></td>
           <td class="text-hl-12"><%= @plans_by_code[order.plan_code]&.name || order.plan_code %></td>
-          <td class="font-mono">¥<%= order.amount_yuan %></td>
+          <td class="font-mono"><%= order.amount_display %></td>
           <td>
             <span class="inline-flex px-2 py-0.5 text-hl-11 font-medium rounded
               <%= order.paid? ? 'bg-green-100 text-green-700' : 'bg-bg-mute text-muted' %>">

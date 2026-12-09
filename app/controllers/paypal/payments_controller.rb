@@ -72,10 +72,10 @@ class Paypal::PaymentsController < ApplicationController
 
     return if order.paid?
 
-    # 金额校验（与支付宝 notify 同策略：金额不符直接拒绝到账）
+    # 金额 + 币种校验（与支付宝 notify 同策略：不符直接拒绝到账）
     expected = format("%.2f", order.amount_cents / 100.0)
-    if resource.dig("amount", "value") != expected
-      Rails.logger.error "[PayPal] webhook 金额不匹配 order=#{order.order_no} 回调=#{resource.dig("amount", "value")} 期望=#{expected}"
+    if resource.dig("amount", "value") != expected || resource.dig("amount", "currency_code") != "USD"
+      Rails.logger.error "[PayPal] webhook 金额/币种不匹配 order=#{order.order_no} 回调=#{resource.dig("amount", "value")} #{resource.dig("amount", "currency_code")} 期望=#{expected} USD"
       return
     end
 
@@ -93,10 +93,10 @@ class Paypal::PaymentsController < ApplicationController
       return
     end
 
-    # 金额校验（与支付宝 notify 同策略）
+    # 金额 + 币种校验（与支付宝 notify 同策略）
     expected = format("%.2f", order.amount_cents / 100.0)
-    if capture.dig("amount", "value") != expected
-      Rails.logger.error "[PayPal] capture 金额不匹配 order=#{order.order_no} capture=#{capture.dig("amount", "value")} 期望=#{expected}"
+    if capture.dig("amount", "value") != expected || capture.dig("amount", "currency_code") != "USD"
+      Rails.logger.error "[PayPal] capture 金额/币种不匹配 order=#{order.order_no} capture=#{capture.dig("amount", "value")} #{capture.dig("amount", "currency_code")} 期望=#{expected} USD"
       return
     end
 

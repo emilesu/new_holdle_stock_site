@@ -259,7 +259,14 @@ class OrdersController < ApplicationController
         return_url: paypal_pay_url(:return),
         cancel_url: paypal_pay_url(:cancel)
       )
-      order.update!(paypal_order_id: result["id"])
+      begin
+        order.update!(paypal_order_id: result["id"])
+      rescue ActiveRecord::RecordInvalid => e
+        # 孤儿 PayPal 单兜底：未绑定本地单前不引导用户去付款（授权未 capture 不会扣款），提示重试
+        Rails.logger.error "[PayPal] order #{order.order_no} 绑定 paypal_order_id 失败: #{e.message}"
+        redirect_to new_order_path(plan: plan.plan_code), alert: "PayPal 支付服务暂时不可用，请稍后重试"
+        return
+      end
       redirect_to result["approval_url"], allow_other_host: true
     rescue PaypalClient::Error => e
       Rails.logger.error "[PayPal] order #{order.order_no} API error: #{e.message}"
