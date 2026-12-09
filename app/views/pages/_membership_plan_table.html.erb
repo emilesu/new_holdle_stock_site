@@ -1,0 +1,70 @@
+<%# 会员计划涨价阶梯表（join / plans 页共用）：分批招募、逐期上调，制造「越晚越贵」的紧迫感；
+    当前进行中档与会员卡 398/85折 联动，调价或延期时同步更新第五期状态与本页锚定价 %>
+<div class="max-w-5xl mx-auto mt-16">
+  <div class="label-en text-center">MEMBERSHIP PLAN</div>
+  <h2 class="text-hl-16 font-bold text-ink text-center mb-2">HOLDLE 会员计划</h2>
+  <p class="text-hl-13 text-muted text-center mb-6">分批招募、逐期上调：每期名额收满或到期后涨价，早加入更划算。</p>
+
+  <div class="overflow-x-auto">
+    <%# 与三张卡片同宽（w-full），列内容居中对齐 %>
+    <table class="w-full text-hl-13 border-collapse min-w-[560px] text-center">
+      <thead>
+        <tr class="border-b border-ink">
+          <th class="py-3 px-5 font-semibold text-ink whitespace-nowrap">期数</th>
+          <th class="py-3 px-5 font-semibold text-ink whitespace-nowrap">计划人数</th>
+          <th class="py-3 px-5 font-semibold text-ink whitespace-nowrap">加入金额</th>
+          <th class="py-3 px-5 font-semibold text-ink whitespace-nowrap">会员期限</th>
+          <th class="py-3 px-5 font-semibold text-ink whitespace-nowrap">状态</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr class="border-b border-line">
+          <td class="py-3 px-5 text-muted whitespace-nowrap">第一期</td>
+          <td class="py-3 px-5 text-muted whitespace-nowrap">60 人</td>
+          <td class="py-3 px-5 text-muted whitespace-nowrap">¥68 或 $12</td>
+          <td class="py-3 px-5 text-muted whitespace-nowrap">永久</td>
+          <td class="py-3 px-5 text-muted-4 whitespace-nowrap">已结束</td>
+        </tr>
+        <tr class="border-b border-line">
+          <td class="py-3 px-5 text-muted whitespace-nowrap">第二期</td>
+          <td class="py-3 px-5 text-muted whitespace-nowrap">100 人</td>
+          <td class="py-3 px-5 text-muted whitespace-nowrap">¥168 或 $26</td>
+          <td class="py-3 px-5 text-muted whitespace-nowrap">永久</td>
+          <td class="py-3 px-5 text-muted-4 whitespace-nowrap">已结束</td>
+        </tr>
+        <tr class="border-b border-line">
+          <td class="py-3 px-5 text-muted whitespace-nowrap">第三期</td>
+          <td class="py-3 px-5 text-muted whitespace-nowrap">300 人</td>
+          <td class="py-3 px-5 text-muted whitespace-nowrap">¥268 或 $45</td>
+          <td class="py-3 px-5 text-muted whitespace-nowrap">永久</td>
+          <td class="py-3 px-5 text-muted-4 whitespace-nowrap">已结束</td>
+        </tr>
+        <tr class="border-b border-line">
+          <td class="py-3 px-5 text-muted whitespace-nowrap">第四期</td>
+          <td class="py-3 px-5 text-muted whitespace-nowrap">500 人</td>
+          <td class="py-3 px-5 text-muted whitespace-nowrap">¥368 或 $60</td>
+          <td class="py-3 px-5 text-muted whitespace-nowrap">永久</td>
+          <td class="py-3 px-5 text-muted-4 whitespace-nowrap">已结束</td>
+        </tr>
+        <%# 当前进行中档：底色 + 高亮，与会员卡 398/85折 联动 %>
+        <tr class="border-b border-line bg-bg-soft">
+          <td class="py-3 px-5 text-ink font-medium whitespace-nowrap">第五期</td>
+          <td class="py-3 px-5 text-muted whitespace-nowrap">800 人</td>
+          <td class="py-3 px-5 text-ink font-medium whitespace-nowrap">¥468 或 $78</td>
+          <td class="py-3 px-5 text-muted whitespace-nowrap">永久</td>
+          <td class="py-3 px-5 text-profit font-medium whitespace-nowrap">进行中 · 满员或 2027年2月28日截止</td>
+        </tr>
+        <tr class="border-b border-line">
+          <td class="py-3 px-5 text-muted whitespace-nowrap">第六期</td>
+          <td class="py-3 px-5 text-muted whitespace-nowrap">待定</td>
+          <td class="py-3 px-5 text-muted whitespace-nowrap">¥568 或 $95</td>
+          <td class="py-3 px-5 text-muted whitespace-nowrap">永久</td>
+          <td class="py-3 px-5 text-muted-2 whitespace-nowrap">即将开始</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+  <p class="text-hl-12 text-muted-4 text-center mt-4">
+    第五期限时 85 折优惠中，现价 <span class="text-profit font-medium">¥398</span>；截止后恢复原价，第六期起 ¥568。
+  </p>
+</div>
