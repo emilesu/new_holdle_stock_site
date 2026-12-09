@@ -268,9 +268,10 @@ class OrdersController < ApplicationController
   end
 
   # PayPal 回跳地址（return/cancel）：PayPal 会自动追加 ?token=<PayPal 订单号>，
-  # 服务端按 paypal_order_id 反查本地订单。本地开发走公网 IP（与微信/支付宝回调地址同模式）
+  # 服务端按 paypal_order_id 反查本地订单。return/cancel 是浏览器跳转（非服务器回调），
+  # 开发环境用当前访问的 base_url（localhost:3001 可直接回跳）；生产固定主域名
   def paypal_pay_url(action)
-    base = Rails.env.production? ? "https://www.holdle.com" : "http://8.210.33.72:3001"
+    base = Rails.env.production? ? "https://www.holdle.com" : request.base_url
     "#{base}/paypal/#{action}"
   end
 
