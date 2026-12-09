@@ -81,7 +81,7 @@
             <% if plan.plan_code == "member_permanent" %>
               <%# 锚定原价划线 + 限时优惠标签，营造折扣感；调价时同步更新此锚定价 %>
               <span class="text-hl-13 text-muted-3 line-through">¥468</span>
-              <span class="text-hl-11 text-profit border border-profit px-1.5 py-0.5 font-medium">限时优惠</span>
+              <span class="text-hl-11 text-profit border border-profit px-1.5 py-0.5 font-medium">限时85折</span>
             <% elsif plan.price_cents.zero? %>
               <span class="text-hl-12 text-muted-3">注册即送</span>
             <% else %>
