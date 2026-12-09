@@ -26,6 +26,13 @@ class Order < ApplicationRecord
           paid_at: Time.current,
           notify_raw: notify_data
         )
+      elsif payment_method == "paypal"
+        update!(
+          status: "paid",
+          paypal_capture_id: transaction_id,
+          paid_at: Time.current,
+          notify_raw: notify_data
+        )
       else
         update!(
           status: "paid",
@@ -40,6 +47,15 @@ class Order < ApplicationRecord
 
   def amount_yuan
     amount_cents / 100.0
+  end
+
+  # PayPal 单为 USD，展示带币种符号；微信/支付宝单保持 ¥
+  def paypal?
+    payment_method == "paypal"
+  end
+
+  def amount_display
+    paypal? ? "$#{format('%.2f', amount_cents / 100.0)}" : "¥#{amount_yuan}"
   end
 
   private

@@ -4,12 +4,31 @@
 <%= javascript_tag nonce: true do %>
   document.addEventListener('turbo:load', function() {
     var labels = document.querySelectorAll('[data-payment-label]');
+    var totalEl = document.getElementById('order-total');
+    var payAmountEl = document.getElementById('pay-amount');
+
+    // 选中 PayPal 时合计切换为美元价，人民币专属行（原价/优惠）隐藏
+    function updateAmount() {
+      if (!totalEl) return;
+      var paypalSelected = document.querySelector('input[name="payment_method"][value="paypal"]').checked;
+      if (paypalSelected && totalEl.dataset.priceUsd) {
+        totalEl.textContent = '$' + totalEl.dataset.priceUsd;
+        if (payAmountEl) payAmountEl.textContent = '$' + totalEl.dataset.priceUsd;
+        document.querySelectorAll('[data-cny-only]').forEach(function(el) { el.style.display = 'none'; });
+      } else {
+        totalEl.textContent = '¥' + totalEl.dataset.priceCny;
+        if (payAmountEl) payAmountEl.textContent = '¥' + totalEl.dataset.priceCny;
+        document.querySelectorAll('[data-cny-only]').forEach(function(el) { el.style.display = ''; });
+      }
+    }
+
     labels.forEach(function(label) {
       var radio = label.querySelector('input[type=radio]');
       radio.addEventListener('change', function() {
         labels.forEach(function(l) {
           l.classList.toggle('border-ink', l.querySelector('input[type=radio]').checked);
         });
+        updateAmount();
       });
     });
   });
@@ -37,23 +56,26 @@
           </div>
           <div class="flex justify-between text-hl-13">
             <span class="text-muted">支付方式</span>
-            <span class="text-ink font-medium">微信支付 / 支付宝</span>
+            <span class="text-ink font-medium">微信支付 / 支付宝<%= " / PayPal" if paypal_enabled? %></span>
           </div>
           <div class="w-full h-px bg-line"></div>
           <% if @plan.plan_code == "member_permanent" %>
             <%# 锚定原价划线 + 已省金额，营造折扣感；调价时同步更新原价锚定 ¥468 %>
-            <div class="flex justify-between text-hl-12 text-muted-3">
+            <div class="flex justify-between text-hl-12 text-muted-3" data-cny-only>
               <span>原价</span>
               <span class="line-through">¥468</span>
             </div>
-            <div class="flex justify-between text-hl-12 text-profit font-medium">
+            <div class="flex justify-between text-hl-12 text-profit font-medium" data-cny-only>
               <span>限时优惠</span>
               <span>已省 ¥<%= (46800 - @plan.price_cents) / 100 %></span>
             </div>
           <% end %>
           <div class="flex justify-between text-hl-16">
             <span class="text-ink font-semibold">合计</span>
-            <span class="text-profit font-bold">¥<%= @plan.price_cents / 100 %></span>
+            <span class="text-profit font-bold" id="order-total"
+                  data-price-cny="<%= @plan.price_cents / 100 %>"
+                  <% if @plan.price_cents_usd.present? %>data-price-usd="<%= @plan.price_cents_usd / 100 %>"<% end %>
+                  data-currency="cny">¥<%= @plan.price_cents / 100 %></span>
           </div>
         </div>
 
@@ -98,13 +120,21 @@
               <span class="text-hl-14 font-medium text-ink">支付宝</span>
               <span class="text-hl-12 text-muted-4 ml-auto">支付宝扫码 / 唤起支付宝 App</span>
             </label>
+            <% if @plan.price_cents_usd.present? && paypal_enabled? %>
+              <%# PayPal：仅开放了美元价的套餐显示（member_permanent / student_course），凭证未配置时隐藏 %>
+              <label class="hl-card flex items-center gap-3 px-4 py-3 cursor-pointer" data-payment-label="paypal">
+                <input type="radio" name="payment_method" value="paypal" class="accent-ink">
+                <span class="text-hl-14 font-medium text-ink">PayPal</span>
+                <span class="text-hl-12 text-muted-4 ml-auto">$<%= @plan.price_cents_usd / 100 %> USD / 海外用户</span>
+              </label>
+            <% end %>
             <% if wechat_in_app_browser? %>
               <p class="text-hl-12 text-muted-4 mt-2">提示：微信内无法直接唤起支付宝，请点击右上角「···」→「在浏览器打开」后选择支付宝支付</p>
             <% end %>
           </div>
 
           <button type="submit" class="hl-btn hl-btn-primary block w-full text-center py-3">
-            确认支付 ¥<%= @plan.price_cents / 100 %>
+            确认支付 <span id="pay-amount">¥<%= @plan.price_cents / 100 %></span>
           </button>
         </form>
 

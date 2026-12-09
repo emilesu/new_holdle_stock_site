@@ -1,7 +1,7 @@
 class OrdersController < ApplicationController
   before_action :authenticate_user!
   before_action :redirect_if_already_purchased, only: [:new, :create]
-  helper_method :wechat_in_app_browser?
+  helper_method :wechat_in_app_browser?, :paypal_enabled?
 
   def new
     @plan = find_purchasable_plan(params[:plan])
@@ -17,8 +17,9 @@ class OrdersController < ApplicationController
       redirect_to join_path, alert: plan_unavailable_message(params[:plan]) and return
     end
 
-    # 下单页自选支付方式：alipay → 支付宝（按 UA 区分扫码/手机唤起），否则走微信
+    # 下单页自选支付方式：alipay → 支付宝（按 UA 区分扫码/手机唤起），paypal → PayPal（USD 海外），否则走微信
     return create_alipay_order(plan) if params[:payment_method] == "alipay"
+    return create_paypal_order(plan) if params[:payment_method] == "paypal"
 
     payment_method = detect_payment_method
 
@@ -95,6 +96,9 @@ class OrdersController < ApplicationController
       # 明文缺失兜底：老 key 无明文时换新明文，保证落地页可展示/复制（用户从未见过明文，旧明文无副作用）
       @api_key&.regenerate_plaintext! if @api_key&.key_plaintext.blank?
       render :paid
+    elsif @order.paypal?
+      # PayPal 无收银台中间态页面（下单即跳 PayPal）：未完成支付时引导重新发起，避免落到扫码空页
+      redirect_to new_order_path(plan: @order.plan_code), alert: "订单未完成支付，请重新发起 PayPal 支付" and return
     elsif @order.payment_method == "wechat_jsapi"
       # JSAPI 需要重新生成支付参数并渲染页面
       @pay_params = WxPay::Service.generate_js_pay_req(
@@ -221,9 +225,63 @@ class OrdersController < ApplicationController
     "#{base}/alipay/return"
   end
 
+  # ===== PayPal 支付（海外用户，USD）=====
+
+  # PayPal 下单：建 USD 订单 → 创建 PayPal 订单 → 跳 approval_url 收银台（同支付宝 page.pay 跳转模式）
+  def create_paypal_order(plan)
+    unless PAYPAL_CLIENT&.configured?
+      Rails.logger.error "[PayPal] PAYPAL_CLIENT 未配置（缺少 PAYPAL_CLIENT_ID/SECRET）"
+      redirect_to new_order_path(plan: plan.plan_code), alert: "PayPal 支付暂未开通，请稍后再试" and return
+    end
+    unless plan.price_cents_usd.present?
+      redirect_to new_order_path(plan: plan.plan_code), alert: "该套餐暂不支持 PayPal 支付" and return
+    end
+
+    begin
+      order = current_user.orders.create!(
+        product_code: plan.plan_code,
+        plan_code: plan.plan_code,
+        quota: plan.quota,
+        title: plan.name,
+        amount_cents: plan.price_cents_usd,
+        currency: "usd",
+        payment_method: "paypal"
+      )
+    rescue ActiveRecord::RecordInvalid => e
+      Rails.logger.error "[PayPal] Order creation failed: #{e.message}"
+      redirect_to new_order_path(plan: plan.plan_code), alert: "订单创建失败，请重试"
+      return
+    end
+
+    begin
+      result = PAYPAL_CLIENT.create_order(
+        order: order,
+        return_url: paypal_pay_url(:return),
+        cancel_url: paypal_pay_url(:cancel)
+      )
+      order.update!(paypal_order_id: result["id"])
+      redirect_to result["approval_url"], allow_other_host: true
+    rescue PaypalClient::Error => e
+      Rails.logger.error "[PayPal] order #{order.order_no} API error: #{e.message}"
+      redirect_to new_order_path(plan: plan.plan_code), alert: "PayPal 支付服务暂时不可用，请稍后重试"
+    end
+  end
+
+  # PayPal 回跳地址（return/cancel）：PayPal 会自动追加 ?token=<PayPal 订单号>，
+  # 服务端按 paypal_order_id 反查本地订单。本地开发走公网 IP（与微信/支付宝回调地址同模式）
+  def paypal_pay_url(action)
+    base = Rails.env.production? ? "https://www.holdle.com" : "http://8.210.33.72:3001"
+    "#{base}/paypal/#{action}"
+  end
+
   def mobile_ua?
     ua = request.user_agent.to_s.downcase
     ua.match?(/android|iphone|ipad|mobile|micromessenger|alipayclient|ucbrowser/i)
+  end
+
+  # PayPal 开关：凭证已配置才在下单页展示 PayPal 选项（部署后未配置凭证时不显示，避免点了报错）
+  def paypal_enabled?
+    PAYPAL_CLIENT&.configured? || false
   end
 
   # 微信内置浏览器（MicroMessenger WebView）：腾讯会拦截支付宝 scheme 与收银台域名，

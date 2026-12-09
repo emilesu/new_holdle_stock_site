@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[7.1].define(version: 2026_12_01_180000) do
+ActiveRecord::Schema[7.1].define(version: 2026_12_09_120000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "plpgsql"
 
@@ -406,6 +406,8 @@ ActiveRecord::Schema[7.1].define(version: 2026_12_01_180000) do
     t.string "plan_code", default: "member_permanent", null: false, comment: "购买套餐编码"
     t.integer "quota", comment: "本次购买次数（member_permanent=nil 表示无限）"
     t.string "alipay_trade_no", comment: "支付宝交易号"
+    t.string "paypal_order_id", comment: "PayPal 订单号"
+    t.string "paypal_capture_id", comment: "PayPal 扣款号"
     t.index ["order_no"], name: "index_orders_on_order_no", unique: true
     t.index ["status"], name: "index_orders_on_status"
     t.index ["user_id"], name: "index_orders_on_user_id"
@@ -421,6 +423,7 @@ ActiveRecord::Schema[7.1].define(version: 2026_12_01_180000) do
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
     t.boolean "is_student_upgrade", default: false, comment: "是否学员单（268 档=true，履约时 role 置 student）"
+    t.integer "price_cents_usd", comment: "美元价（分），null=不开放 PayPal"
     t.index ["plan_code"], name: "index_plans_on_plan_code", unique: true
   end
 

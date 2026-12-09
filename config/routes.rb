@@ -93,6 +93,13 @@ Rails.application.routes.draw do
     get "return", to: "payments#return_url", as: :return
   end
 
+  # PayPal 支付回调（海外用户 USD）
+  namespace :paypal do
+    get "return", to: "payments#return_url"
+    get "cancel", to: "payments#cancel"
+    post "webhook", to: "payments#webhook"
+  end
+
   # T7 计费后台：MCP 服务三步扣次接口（内部 token 鉴权，见 03_T7计费后台设计_v0.2.md）
   namespace :api do
     namespace :v1 do
