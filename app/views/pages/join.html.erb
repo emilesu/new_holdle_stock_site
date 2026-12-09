@@ -164,7 +164,7 @@
           <% elsif is_student_plan %>
             <%= link_to "开通学员", new_order_path(plan: plan.plan_code), class: "hl-btn hl-btn-line w-full text-center" %>
           <% elsif is_member && join_is_student && join_upgrade_plan %>
-            <%= link_to "补差价 ¥#{join_upgrade_plan.price_cents / 100} 升级会员", new_order_path(plan: join_upgrade_plan.plan_code), class: "hl-btn hl-btn-primary w-full text-center" %>
+            <%= link_to "补差价 ¥#{join_upgrade_plan.price_cents / 100}#{join_upgrade_plan.price_cents_usd.present? ? " / $#{join_upgrade_plan.price_cents_usd / 100}" : ''} 升级会员", new_order_path(plan: join_upgrade_plan.plan_code), class: "hl-btn hl-btn-primary w-full text-center" %>
           <% else %>
             <%= link_to is_member ? "开通会员" : "购买", new_order_path(plan: plan.plan_code), class: "hl-btn #{is_member ? 'hl-btn-primary' : 'hl-btn-line'} w-full text-center" %>
           <% end %>
