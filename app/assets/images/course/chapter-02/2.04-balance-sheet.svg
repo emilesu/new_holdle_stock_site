@@ -1,0 +1,88 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1920 1080" font-family="'Noto Sans SC','PingFang SC',sans-serif">
+  <defs>
+    <linearGradient id="assetGrad" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#2563EB"/>
+      <stop offset="100%" stop-color="#1D4ED8"/>
+    </linearGradient>
+    <linearGradient id="liabGrad" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#F59E0B"/>
+      <stop offset="100%" stop-color="#D97706"/>
+    </linearGradient>
+    <linearGradient id="equityGrad" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#10B981"/>
+      <stop offset="100%" stop-color="#059669"/>
+    </linearGradient>
+  </defs>
+
+  <!-- 白底 -->
+  <rect width="1920" height="1080" fill="#FFFFFF"/>
+  <rect x="0" y="0" width="1920" height="1080" fill="none" stroke="#E5E7EB" stroke-width="2"/>
+
+  <!-- 顶部标题区 -->
+  <text x="96" y="96" font-size="52" font-weight="700" fill="#111827">资产负债表</text>
+  <text x="96" y="140" font-size="26" fill="#6B7280">Balance Sheet · 公司的家底与来源，一表看清</text>
+  <text x="1824" y="96" font-size="22" text-anchor="end" fill="#9CA3AF" font-family="'JetBrains Mono',monospace">示意图 · 非真实数据</text>
+  <line x1="96" y1="170" x2="1824" y2="170" stroke="#E5E7EB" stroke-width="2"/>
+
+  <!-- ════════ 左侧：资产 ════════ -->
+  <g>
+    <!-- 柱子标题牌 -->
+    <rect x="120" y="220" width="700" height="64" rx="10" fill="url(#assetGrad)"/>
+    <text x="470" y="262" font-size="32" font-weight="700" text-anchor="middle" fill="#FFFFFF">资产 Assets</text>
+    <text x="470" y="316" font-size="22" text-anchor="middle" fill="#6B7280">公司拥有什么 · 按流动性排列</text>
+
+    <!-- 柱体：流动资产 -->
+    <rect x="120" y="340" width="700" height="270" rx="10" fill="#EFF6FF" stroke="#2563EB" stroke-width="2"/>
+    <text x="150" y="384" font-size="26" font-weight="700" fill="#1D4ED8">流动资产</text>
+    <text x="150" y="428" font-size="24" fill="#374151">· 货币资金</text>
+    <text x="150" y="466" font-size="24" fill="#374151">· 应收账款</text>
+    <text x="150" y="504" font-size="24" fill="#374151">· 存货</text>
+    <text x="790" y="586" font-size="20" text-anchor="end" fill="#6B7280" font-style="italic">一年内可变现</text>
+
+    <!-- 柱体：非流动资产 -->
+    <rect x="120" y="630" width="700" height="270" rx="10" fill="#EFF6FF" stroke="#2563EB" stroke-width="2"/>
+    <text x="150" y="674" font-size="26" font-weight="700" fill="#1D4ED8">非流动资产</text>
+    <text x="150" y="718" font-size="24" fill="#374151">· 固定资产</text>
+    <text x="150" y="756" font-size="24" fill="#374151">· 无形资产（含商誉）</text>
+    <text x="150" y="794" font-size="24" fill="#374151">· 长期股权投资</text>
+    <text x="790" y="876" font-size="20" text-anchor="end" fill="#6B7280" font-style="italic">长期使用，一年内不变现</text>
+  </g>
+
+  <!-- ════════ 中间：恒等号 ════════ -->
+  <g>
+    <line x1="880" y1="470" x2="1040" y2="470" stroke="#111827" stroke-width="8" stroke-linecap="round"/>
+    <circle cx="960" cy="470" r="46" fill="#FFFFFF" stroke="#111827" stroke-width="3"/>
+    <text x="960" y="490" font-size="54" font-weight="700" text-anchor="middle" fill="#111827">=</text>
+    <text x="960" y="560" font-size="22" text-anchor="middle" fill="#6B7280">恒等式</text>
+  </g>
+
+  <!-- ════════ 右侧：负债 + 股东权益 ════════ -->
+  <g>
+    <!-- 柱子标题牌 -->
+    <rect x="1100" y="220" width="700" height="64" rx="10" fill="#374151"/>
+    <text x="1450" y="262" font-size="32" font-weight="700" text-anchor="middle" fill="#FFFFFF">负债 + 股东权益</text>
+    <text x="1450" y="316" font-size="22" text-anchor="middle" fill="#6B7280">钱从哪里来 · 两类出资人</text>
+
+    <!-- 柱体：负债 -->
+    <rect x="1100" y="340" width="700" height="340" rx="10" fill="#FFFBEB" stroke="#F59E0B" stroke-width="2"/>
+    <text x="1130" y="384" font-size="26" font-weight="700" fill="#B45309">负债 Liabilities</text>
+    <text x="1130" y="428" font-size="24" fill="#374151">· 短期借款</text>
+    <text x="1130" y="466" font-size="24" fill="#374151">· 应付账款</text>
+    <text x="1130" y="504" font-size="24" fill="#374151">· 长期借款</text>
+    <text x="1130" y="542" font-size="24" fill="#374151">· 应付债券</text>
+    <text x="1770" y="656" font-size="20" text-anchor="end" fill="#6B7280" font-style="italic">欠外人的钱 · 要还本付息</text>
+
+    <!-- 柱体：股东权益 -->
+    <rect x="1100" y="700" width="700" height="200" rx="10" fill="#ECFDF5" stroke="#10B981" stroke-width="2"/>
+    <text x="1130" y="744" font-size="26" font-weight="700" fill="#047857">股东权益 Equity</text>
+    <text x="1130" y="788" font-size="24" fill="#374151">· 实收资本（股本）</text>
+    <text x="1130" y="826" font-size="24" fill="#374151">· 资本公积 / 留存收益</text>
+    <text x="1770" y="876" font-size="20" text-anchor="end" fill="#6B7280" font-style="italic">股东的钱 · 不用还，共担盈亏</text>
+  </g>
+
+  <!-- 底部注脚 -->
+  <line x1="96" y1="960" x2="1824" y2="960" stroke="#E5E7EB" stroke-width="2"/>
+  <text x="96" y="1010" font-size="26" font-weight="600" fill="#111827">资产 = 负债 + 股东权益　——　左边回答「钱变成了什么」，右边回答「钱从哪里来」。</text>
+  <text x="1824" y="1010" font-size="22" text-anchor="end" fill="#9CA3AF" font-family="'JetBrains Mono',monospace">HOLDLE</text>
+</svg>

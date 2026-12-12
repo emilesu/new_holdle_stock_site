@@ -1,0 +1,95 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1920 1080" font-family="'Noto Sans SC','PingFang SC',sans-serif">
+  <defs>
+    <linearGradient id="opGrad" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#2563EB"/>
+      <stop offset="100%" stop-color="#1D4ED8"/>
+    </linearGradient>
+    <linearGradient id="invGrad" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#F59E0B"/>
+      <stop offset="100%" stop-color="#D97706"/>
+    </linearGradient>
+    <linearGradient id="finGrad" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#10B981"/>
+      <stop offset="100%" stop-color="#059669"/>
+    </linearGradient>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto">
+      <path d="M0 0 L10 5 L0 10 Z" fill="#111827"/>
+    </marker>
+  </defs>
+
+  <!-- 白底 -->
+  <rect width="1920" height="1080" fill="#FFFFFF"/>
+  <rect x="0" y="0" width="1920" height="1080" fill="none" stroke="#E5E7EB" stroke-width="2"/>
+
+  <!-- 顶部标题区 -->
+  <text x="96" y="96" font-size="52" font-weight="700" fill="#111827">现金流量表</text>
+  <text x="96" y="140" font-size="26" fill="#6B7280">Cash Flow Statement · 现金从哪来、到哪去 —— 三大活动，一眼看清</text>
+  <text x="1824" y="96" font-size="22" text-anchor="end" fill="#9CA3AF" font-family="'JetBrains Mono',monospace">示意图 · 非真实数据</text>
+  <line x1="96" y1="170" x2="1824" y2="170" stroke="#E5E7EB" stroke-width="2"/>
+
+  <!-- ════════ 三大活动纵列 ════════ -->
+  <!-- 经营活动 -->
+  <g>
+    <rect x="96" y="220" width="552" height="560" rx="12" fill="#EFF6FF" stroke="#2563EB" stroke-width="2.5"/>
+    <rect x="96" y="220" width="552" height="72" rx="12" fill="url(#opGrad)"/>
+    <rect x="96" y="264" width="552" height="28" fill="url(#opGrad)"/>
+    <text x="372" y="266" font-size="30" font-weight="700" text-anchor="middle" fill="#FFFFFF">① 经营活动</text>
+    <text x="372" y="330" font-size="21" text-anchor="middle" fill="#6B7280">日常做生意收付的现金</text>
+    <text x="130" y="390" font-size="24" fill="#374151">＋ 卖货收到的钱（销售回款）</text>
+    <text x="130" y="438" font-size="24" fill="#374151">－ 采购、工资、税费支出</text>
+    <rect x="130" y="480" width="484" height="56" rx="8" fill="#DBEAFE"/>
+    <text x="372" y="517" font-size="24" font-weight="700" text-anchor="middle" fill="#1D4ED8">经营活动现金流净额</text>
+    <text x="130" y="600" font-size="22" fill="#1D4ED8" font-weight="600">★ 最关键的一栏</text>
+    <text x="130" y="646" font-size="22" fill="#374151">长期为正 = 造血能力强，</text>
+    <text x="130" y="684" font-size="22" fill="#374151">利润的「验钞机」。</text>
+  </g>
+
+  <!-- 投资活动 -->
+  <g>
+    <rect x="684" y="220" width="552" height="560" rx="12" fill="#FFFBEB" stroke="#F59E0B" stroke-width="2.5"/>
+    <rect x="684" y="220" width="552" height="72" rx="12" fill="url(#invGrad)"/>
+    <rect x="684" y="264" width="552" height="28" fill="url(#invGrad)"/>
+    <text x="960" y="266" font-size="30" font-weight="700" text-anchor="middle" fill="#FFFFFF">② 投资活动</text>
+    <text x="960" y="330" font-size="21" text-anchor="middle" fill="#6B7280">买设备、做投资花的现金</text>
+    <text x="718" y="390" font-size="24" fill="#374151">－ 购建固定资产、无形资产</text>
+    <text x="718" y="438" font-size="24" fill="#374151">－ 对外股权投资</text>
+    <text x="718" y="486" font-size="24" fill="#374151">＋ 收回投资、取得分红</text>
+    <rect x="718" y="528" width="484" height="56" rx="8" fill="#FEF3C7"/>
+    <text x="960" y="565" font-size="24" font-weight="700" text-anchor="middle" fill="#B45309">投资活动现金流净额</text>
+    <text x="718" y="646" font-size="22" fill="#374151">成长期公司通常为负：</text>
+    <text x="718" y="684" font-size="22" fill="#374151">正在花钱买未来。</text>
+  </g>
+
+  <!-- 筹资活动 -->
+  <g>
+    <rect x="1272" y="220" width="552" height="560" rx="12" fill="#ECFDF5" stroke="#10B981" stroke-width="2.5"/>
+    <rect x="1272" y="220" width="552" height="72" rx="12" fill="url(#finGrad)"/>
+    <rect x="1272" y="264" width="552" height="28" fill="url(#finGrad)"/>
+    <text x="1548" y="266" font-size="30" font-weight="700" text-anchor="middle" fill="#FFFFFF">③ 筹资活动</text>
+    <text x="1548" y="330" font-size="21" text-anchor="middle" fill="#6B7280">跟股东和银行之间的往来</text>
+    <text x="1306" y="390" font-size="24" fill="#374151">＋ 借款、发债、增发股票</text>
+    <text x="1306" y="438" font-size="24" fill="#374151">－ 还本付息</text>
+    <text x="1306" y="486" font-size="24" fill="#374151">－ 分红、回购股票</text>
+    <rect x="1306" y="528" width="484" height="56" rx="8" fill="#D1FAE5"/>
+    <text x="1548" y="565" font-size="24" font-weight="700" text-anchor="middle" fill="#047857">筹资活动现金流净额</text>
+    <text x="1306" y="646" font-size="22" fill="#374151">看出公司靠谁供血：</text>
+    <text x="1306" y="684" font-size="22" fill="#374151">银行、股东，还是自己。</text>
+  </g>
+
+  <!-- ════════ 汇合：现金净增加 ════════ -->
+  <g>
+    <line x1="372" y1="790" x2="920" y2="890" stroke="#111827" stroke-width="3" marker-end="url(#arrow)"/>
+    <line x1="960" y1="790" x2="960" y2="880" stroke="#111827" stroke-width="3" marker-end="url(#arrow)"/>
+    <line x1="1548" y1="790" x2="1010" y2="890" stroke="#111827" stroke-width="3" marker-end="url(#arrow)"/>
+    <rect x="660" y="880" width="600" height="76" rx="10" fill="#111827"/>
+    <text x="960" y="928" font-size="28" font-weight="700" text-anchor="middle" fill="#FFFFFF">现金及现金等价物净增加额</text>
+    <text x="372" y="920" font-size="20" text-anchor="middle" fill="#6B7280">＋</text>
+    <text x="1548" y="920" font-size="20" text-anchor="middle" fill="#6B7280">＋</text>
+  </g>
+
+  <!-- 底部注脚 -->
+  <line x1="96" y1="986" x2="1824" y2="986" stroke="#E5E7EB" stroke-width="2"/>
+  <text x="96" y="1036" font-size="26" font-weight="600" fill="#111827">利润是观点，现金是事实　——　账面可以调节，流进来的现金很难伪装。</text>
+  <text x="1824" y="1036" font-size="22" text-anchor="end" fill="#9CA3AF" font-family="'JetBrains Mono',monospace">HOLDLE</text>
+</svg>
