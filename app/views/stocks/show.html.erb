@@ -143,7 +143,9 @@
                 ['经营活动现金流量', :operating_cash_flow],
                 ['投资活动现金流量', :investing_cash_flow],
                 ['筹资活动现金流量', :financing_cash_flow],
-                ['净现金流量', :net_cash_change]
+                ['净现金流量', :net_cash_change],
+                # 净现比：经营现金流净额 / 归母净利润，无单位（表头单位说明仅针对其余金额行）
+                ['净现比', :cash_flow_ratio]
               ]
             }
           ]

@@ -208,6 +208,18 @@ class Stock < ApplicationRecord
     (balance_sheet.cash_and_cash_equivalents.to_f / balance_sheet.total_assets.to_f) * 100
   end
 
+  # 净现比（利润现金含量）：经营活动现金流净额 / 归母净利润
+  # 净利润 ≤ 0 或缺失时比值无意义（负利润下的比值会误导），返回 nil 由前端显示 —
+  def calculate_cash_flow_ratio(income_statement, cash_flow)
+    return nil unless income_statement && cash_flow
+
+    net_income = income_statement.net_income_to_shareholders
+    return nil unless net_income.present? && net_income.to_f.positive?
+    return nil unless cash_flow.operating_cash_flow.present?
+
+    cash_flow.operating_cash_flow.to_f / net_income.to_f
+  end
+
   # 应收账款周转率(次)：营业收入 / 应收账款
   def calculate_receivable_turnover(income_statement, balance_sheet)
     return nil unless income_statement && balance_sheet
@@ -437,6 +449,8 @@ class Stock < ApplicationRecord
       investing_cash_flow: cash&.investing_cash_flow,
       financing_cash_flow: cash&.financing_cash_flow,
       net_cash_change: cash&.net_cash_change,
+      # 净现比：经营现金流净额 / 归母净利润，利润为正才有意义
+      cash_flow_ratio: calculate_cash_flow_ratio(income, cash),
       roe: indicator&.roe_avg || calculate_roe(income, balance),
       # 扣非加权ROE：仅A股由东财 F10（ROEKCJQ）回填，港股/美股无此数据
       deducted_roe_weighted: indicator&.deducted_roe_weighted,

@@ -326,6 +326,18 @@ class StocksController < ApplicationController
           poor: 'EPS为负或持续下降，需谨慎评估'
         }
       },
+      cash_flow_ratio: {
+        name: '净现比(利润现金含量)',
+        description: '净现比衡量经营活动产生的现金净流量与归母净利润的匹配程度，是检验利润"含金量"的核心指标。净利润是权责发生制下的账面数字，经营现金流则是实际收到的真金白银；长期健康经营的公司净现比应接近或大于1。若净现比长期显著低于1，说明利润可能停留在应收账款或存货上，甚至存在财务粉饰风险。注意：银行等金融企业因存款变动计入经营现金流，净现比数值畸高、参考意义有限。净利润为负或缺失时不展示本指标。',
+        formula: '净现比 = 经营活动现金流量净额 / 归母净利润',
+        unit: '',
+        interpretation: {
+          excellent: '净现比 ≥ 1.0：利润含金量高，经营现金流覆盖净利润',
+          good: '0.8 ≤ 净现比 < 1.0：利润基本有现金流支撑',
+          normal: '0.5 ≤ 净现比 < 0.8：利润含金量一般，需关注应收账款变化',
+          poor: '净现比 < 0.5：利润"纸面化"明显，需警惕利润质量风险'
+        }
+      },
       cash_to_assets_ratio: {
         name: '现金占总资产比率',
         description: '现金占总资产比率反映了公司持有的现金及现金等价物在总资产中的占比，是衡量公司流动性和财务安全性的重要指标。较高的现金比率意味着公司有较强的抗风险能力和充足的运营资金。',
@@ -494,7 +506,7 @@ class StocksController < ApplicationController
       "%.2f" % value
     when :net_income, :operating_cash_flow, :investing_cash_flow, :financing_cash_flow, :net_cash_change, :cash_and_cash_equivalents
       "%.2f" % (value / HUNDRED_MILLION)
-    when :receivable_turnover, :fixed_asset_turnover
+    when :receivable_turnover, :fixed_asset_turnover, :cash_flow_ratio
       "%.2f" % value
     when :avg_collection_days, :fixed_asset_turnover_days
       "%.0f 天" % value
