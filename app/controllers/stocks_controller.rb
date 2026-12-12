@@ -178,7 +178,7 @@ class StocksController < ApplicationController
       :cash_to_assets_ratio, :receivable_turnover, :avg_collection_days,
       :fixed_asset_turnover, :fixed_asset_turnover_days, :cash_and_cash_equivalents,
       :operating_cash_flow, :investing_cash_flow, :financing_cash_flow,
-      :net_cash_change
+      :net_cash_change, :cash_flow_ratio
     ]
   end
 
@@ -328,7 +328,7 @@ class StocksController < ApplicationController
       },
       cash_flow_ratio: {
         name: '净现比(利润现金含量)',
-        description: '净现比衡量经营活动产生的现金净流量与归母净利润的匹配程度，是检验利润"含金量"的核心指标。净利润是权责发生制下的账面数字，经营现金流则是实际收到的真金白银；长期健康经营的公司净现比应接近或大于1。若净现比长期显著低于1，说明利润可能停留在应收账款或存货上，甚至存在财务粉饰风险。注意：银行等金融企业因存款变动计入经营现金流，净现比数值畸高、参考意义有限。净利润为负或缺失时不展示本指标。',
+        description: '净现比衡量经营活动产生的现金净流量与归母净利润的匹配程度，是检验利润"含金量"的核心指标。净利润是权责发生制下的账面数字，经营现金流则是实际收到的真金白银；长期健康经营的公司净现比应接近或大于1。若净现比长期显著低于1，说明利润可能停留在应收账款或存货上，甚至存在财务粉饰风险。注意：银行等金融企业因存款变动计入经营现金流，净现比数值畸高、参考意义有限。净利润为负、缺失或比值极端（分母过小）时不展示本指标。',
         formula: '净现比 = 经营活动现金流量净额 / 归母净利润',
         unit: '',
         interpretation: {

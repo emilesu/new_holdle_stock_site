@@ -210,6 +210,8 @@ class Stock < ApplicationRecord
 
   # 净现比（利润现金含量）：经营活动现金流净额 / 归母净利润
   # 净利润 ≤ 0 或缺失时比值无意义（负利润下的比值会误导），返回 nil 由前端显示 —
+  # 极端值保护参照 UnleveredRoeService FLAG_EXTREME 口径：|净现比| > 50 说明净利润
+  # 趋近于 0（分母过小），数值失去展示意义，返回 nil
   def calculate_cash_flow_ratio(income_statement, cash_flow)
     return nil unless income_statement && cash_flow
 
@@ -217,7 +219,10 @@ class Stock < ApplicationRecord
     return nil unless net_income.present? && net_income.to_f.positive?
     return nil unless cash_flow.operating_cash_flow.present?
 
-    cash_flow.operating_cash_flow.to_f / net_income.to_f
+    ratio = cash_flow.operating_cash_flow.to_f / net_income.to_f
+    return nil if ratio.abs > 50
+
+    ratio
   end
 
   # 应收账款周转率(次)：营业收入 / 应收账款

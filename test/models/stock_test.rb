@@ -17,6 +17,7 @@ class StockTest < ActiveSupport::TestCase
     FinancialIndicator.where(stock_id: @stock.id).delete_all
     IncomeStatement.where(stock_id: @stock.id).delete_all
     BalanceSheet.where(stock_id: @stock.id).delete_all
+    CashFlow.where(stock_id: @stock.id).delete_all
     FinancialReport.where(stock_id: @stock.id).delete_all
     @stock.destroy!
   end
@@ -119,6 +120,88 @@ class StockTest < ActiveSupport::TestCase
 
     assert_nil @stock.calculate_fixed_asset_turnover(income, balance)
     assert_nil @stock.calculate_fixed_asset_turnover_days(income, balance)
+  end
+
+  # 净现比 = 经营活动现金流净额 / 归母净利润；负利润与极端比值返回 nil（页面显示 —）
+  test "calculate_cash_flow_ratio: 正常口径为经营现金流/归母净利润" do
+    report = FinancialReport.create!(
+      stock: @stock, report_date: Date.new(2025, 12, 31), market: "CN",
+      report_type: "annual", currency: "CNY"
+    )
+    income = IncomeStatement.create!(
+      financial_report: report, stock: @stock, report_date: Date.new(2025, 12, 31),
+      market: "CN", net_income_to_shareholders: 400
+    )
+    cash = CashFlow.create!(
+      financial_report: report, stock: @stock, report_date: Date.new(2025, 12, 31),
+      market: "CN", operating_cash_flow: 500
+    )
+
+    assert_in_delta 1.25, @stock.calculate_cash_flow_ratio(income, cash), 0.001
+  end
+
+  test "calculate_cash_flow_ratio: 净利润为负或缺失、经营现金流缺失时返回nil" do
+    cash = CashFlow.create!(
+      financial_report: FinancialReport.create!(
+        stock: @stock, report_date: Date.new(2025, 12, 31), market: "CN",
+        report_type: "annual", currency: "CNY"
+      ), stock: @stock, report_date: Date.new(2025, 12, 31),
+      market: "CN", operating_cash_flow: 500
+    )
+    income_neg = IncomeStatement.create!(
+      financial_report: FinancialReport.create!(
+        stock: @stock, report_date: Date.new(2024, 12, 31), market: "CN",
+        report_type: "annual", currency: "CNY"
+      ), stock: @stock, report_date: Date.new(2024, 12, 31),
+      market: "CN", net_income_to_shareholders: -100
+    )
+    assert_nil @stock.calculate_cash_flow_ratio(income_neg, cash)
+    assert_nil @stock.calculate_cash_flow_ratio(IncomeStatement.new, cash)
+    assert_nil @stock.calculate_cash_flow_ratio(nil, nil)
+
+    income_no_ni = IncomeStatement.create!(
+      financial_report: FinancialReport.create!(
+        stock: @stock, report_date: Date.new(2023, 12, 31), market: "CN",
+        report_type: "annual", currency: "CNY"
+      ), stock: @stock, report_date: Date.new(2023, 12, 31),
+      market: "CN", total_revenue: 1000
+    )
+    assert_nil @stock.calculate_cash_flow_ratio(income_no_ni, CashFlow.new)
+  end
+
+  test "calculate_cash_flow_ratio: 负经营现金流+正利润时正常展示负值" do
+    report = FinancialReport.create!(
+      stock: @stock, report_date: Date.new(2025, 12, 31), market: "CN",
+      report_type: "annual", currency: "CNY"
+    )
+    income = IncomeStatement.create!(
+      financial_report: report, stock: @stock, report_date: Date.new(2025, 12, 31),
+      market: "CN", net_income_to_shareholders: 400
+    )
+    cash = CashFlow.create!(
+      financial_report: report, stock: @stock, report_date: Date.new(2025, 12, 31),
+      market: "CN", operating_cash_flow: -200
+    )
+
+    assert_in_delta(-0.5, @stock.calculate_cash_flow_ratio(income, cash), 0.001)
+  end
+
+  # 分母（净利润）趋近 0 时比值畸大失去意义，参照 UnleveredRoeService FLAG_EXTREME 口径隐藏
+  test "calculate_cash_flow_ratio: 比值超过50的极端值返回nil" do
+    report = FinancialReport.create!(
+      stock: @stock, report_date: Date.new(2025, 12, 31), market: "CN",
+      report_type: "annual", currency: "CNY"
+    )
+    income = IncomeStatement.create!(
+      financial_report: report, stock: @stock, report_date: Date.new(2025, 12, 31),
+      market: "CN", net_income_to_shareholders: 1
+    )
+    cash = CashFlow.create!(
+      financial_report: report, stock: @stock, report_date: Date.new(2025, 12, 31),
+      market: "CN", operating_cash_flow: 1000
+    )
+
+    assert_nil @stock.calculate_cash_flow_ratio(income, cash)
   end
 
   test "pyramid_tags: 5年连续盈利无标签" do
