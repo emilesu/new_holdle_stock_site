@@ -8,7 +8,7 @@ module DataSources
   # US → Yahoo chart events。
   #
   # market: "CN"/"HK"/"US" 单市场；"ALL" 串行跑三市场（月度定时用），
-  #         并在抓取完成后自动执行股息率回填（DividendBackfillService）。
+  #         并在抓取完成后自动执行股息率回填（DividendBackfillService）兜底补齐。
   class DividendBatchService
     REQUEST_INTERVAL = 0.3
 
@@ -71,10 +71,19 @@ module DataSources
 
           SyncStateRecorder.record(stock, :dividend, ok: ok, error: error)
           CrawlContext.current&.tick(unit_id: stock.id, ok: ok)
+          backfill_indicators(stock) if ok
 
           puts "  进度 [#{index + 1}/#{stocks.count}] #{stock.symbol}" if ((index + 1) % 100).zero?
           sleep REQUEST_INTERVAL
         end
+      end
+
+      # 抓取成功后立即回填该股年度股息率/派息率（纯 DB 操作，毫秒级），数据抓完即可见；
+      # EPS/年末月K缺失时 backfill_stock 内部静默跳过，由全量回填任务兜底补齐
+      def backfill_indicators(stock)
+        DividendBackfillService.backfill_stock(stock)
+      rescue => e
+        Rails.logger.warn "[DividendBatch] #{stock.symbol} 股息率回填失败：#{e.message}"
       end
 
       def target_stocks(market, stock_ids, after_stock_id, limit)
