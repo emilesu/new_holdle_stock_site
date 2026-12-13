@@ -69,6 +69,12 @@ module DataSources
         kwargs: { mode: :incremental, market: "US" }, sync_data_type: "monthly_bar", accepts_stock_scope: true, heavy: false,
         description: "已有历史行只重写前复权列，后复权列只增不改"
       ),
+      Task.new(
+        key: "dividends_us", name: "美股分红抓取", group: "US", market: "US",
+        service: "DataSources::DividendBatchService", method_name: "call",
+        kwargs: { market: "US" }, sync_data_type: "dividend", accepts_stock_scope: true, heavy: false,
+        description: "Yahoo chart events 抓取已实施现金分红（拆股反算还原公告口径）"
+      ),
 
       # ── 港股 ──
       Task.new(
@@ -95,6 +101,12 @@ module DataSources
         kwargs: { mode: :incremental, market: "HK" }, sync_data_type: "monthly_bar", accepts_stock_scope: true, heavy: false,
         description: "已有历史行只重写前复权列，后复权列只增不改"
       ),
+      Task.new(
+        key: "dividends_hk", name: "港股分红抓取", group: "HK", market: "HK",
+        service: "DataSources::DividendBatchService", method_name: "call",
+        kwargs: { market: "HK" }, sync_data_type: "dividend", accepts_stock_scope: true, heavy: false,
+        description: "东财 F10 分红记录，方案文本解析（优先港币金额）"
+      ),
 
       # ── A股 ──
       Task.new(
@@ -120,6 +132,12 @@ module DataSources
         service: "DataSources::MonthlyBarBatchService", method_name: "call",
         kwargs: { mode: :incremental }, sync_data_type: "monthly_bar", accepts_stock_scope: true, heavy: false,
         description: "已有历史行只重写前复权列，后复权列只增不改"
+      ),
+      Task.new(
+        key: "dividends_cn", name: "A股分红抓取", group: "CN", market: "CN",
+        service: "DataSources::DividendBatchService", method_name: "call",
+        kwargs: { market: "CN" }, sync_data_type: "dividend", accepts_stock_scope: true, heavy: false,
+        description: "东财分红送转明细（已实施现金分红，含待实施预告）"
       ),
 
       # ── 基础数据 ──
@@ -148,6 +166,18 @@ module DataSources
         service: "DataSources::StockRadarBatchService", method_name: "call",
         kwargs: { full_recalc: true }, accepts_stock_scope: false, heavy: true,
         description: "全量刷新雷达维度缓存，耗时较长"
+      ),
+      Task.new(
+        key: "dividends_backfill", name: "分红股息率回填", group: "CALC", market: nil,
+        service: "DataSources::DividendBackfillService", method_name: "call",
+        accepts_stock_scope: false, heavy: false,
+        description: "把已入库分红按年度聚合，回填 financial_indicators 的股息率/派息率"
+      ),
+      Task.new(
+        key: "dividends_full", name: "分红全量抓取(三市场+回填)", group: "CALC", market: nil,
+        service: "DataSources::DividendBatchService", method_name: "call",
+        kwargs: { market: "ALL" }, accepts_stock_scope: false, heavy: true,
+        description: "串行抓取 CN/HK/US 全部分红并回填股息率，约 3~4 小时；每月定时 + 分红季手动"
       ),
 
       # ── 数据质量 ──

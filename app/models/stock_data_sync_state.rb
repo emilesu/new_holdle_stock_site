@@ -7,12 +7,13 @@
 class StockDataSyncState < ApplicationRecord
   belongs_to :stock
 
-  DATA_TYPES = %w[profile financial monthly_bar listing_date].freeze
+  DATA_TYPES = %w[profile financial monthly_bar listing_date dividend].freeze
   DATA_TYPE_NAMES = {
     "profile" => "基础资料",
     "financial" => "财务数据",
     "monthly_bar" => "月K线",
-    "listing_date" => "上市日期"
+    "listing_date" => "上市日期",
+    "dividend" => "分红数据"
   }.freeze
 
   STATUSES = %w[pending success failed].freeze
@@ -22,7 +23,8 @@ class StockDataSyncState < ApplicationRecord
     "profile" => 30.days,
     "financial" => 7.days,
     "monthly_bar" => 35.days,
-    "listing_date" => 365.days
+    "listing_date" => 365.days,
+    "dividend" => 40.days
   }.freeze
 
   DEFAULT_STALE_AFTER = 30.days

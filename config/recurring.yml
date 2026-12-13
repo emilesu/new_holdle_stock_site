@@ -47,6 +47,12 @@ production:
     class: CrawlerScheduleJob
     args: [ { task_key: "data_quality_scan" } ]
     schedule: "0 20 * * 0"
+  # 分红全量抓取（三市场+回填）：每月 1 日 04:00（分红数据变化频率低，低频兜底；
+  # 分红季可到爬虫管理页手动触发单市场任务。04:00 避开月K/质量扫描/列表刷新全部既定时段）
+  crawler_dividends_monthly:
+    class: CrawlerScheduleJob
+    args: [ { task_key: "dividends_full" } ]
+    schedule: "0 4 1 * *"
   # T7 计费后台：预占超时释放（60 秒未 confirm/release 的 precheck 自动释放）
   release_stale_prechecks:
     class: ReleaseStalePrechecksJob
