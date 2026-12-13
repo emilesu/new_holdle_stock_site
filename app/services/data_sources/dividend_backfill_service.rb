@@ -29,6 +29,9 @@ module DataSources
           else
             stats[:updated] += updated
           end
+          # 后台按钮/定时触发时上报进度与心跳：无 tick 会导致进度条停在 0，
+          # 且看门狗 10 分钟心跳超时会误判僵尸任务
+          CrawlContext.current&.tick(unit_id: stock.id, ok: updated.positive?)
           puts "  进度 [#{index + 1}/#{stats[:total]}] 更新 #{stats[:updated]} 条 跳过 #{stats[:skipped]}" if ((index + 1) % 100).zero? || index + 1 == stats[:total]
         end
 
