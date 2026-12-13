@@ -45,7 +45,7 @@
               <td class="px-4 py-3 text-right text-hl-13 text-ink whitespace-nowrap" title="<%= plans[year] %>"><%= format_dps.call(dps_by_year[year]) %></td>
             <% end %>
             <td class="px-4 py-3 text-right text-hl-13 text-ink whitespace-nowrap border-l border-line"><%= format_dps.call(current[:dps]) %></td>
-            <td class="px-4 py-3 text-right text-hl-13 text-muted-2 whitespace-nowrap border-l border-line" title="<%= history[:years].empty? ? nil : '已公告未除权的分红预告' %>"><%= format_dps.call(pending[:dps]) %></td>
+            <td class="px-4 py-3 text-right text-hl-13 text-muted-2 whitespace-nowrap border-l border-line" title="<%= pending[:count].zero? ? '该数据源无分红预告' : '已公告未除权的分红预告' %>"><%= pending[:count].zero? ? '-' : format_dps.call(pending[:dps]) %></td>
           </tr>
           <tr>
             <td class="px-6 py-3 text-hl-13 text-muted font-medium whitespace-nowrap sticky left-0 z-20 bg-white">分红次数</td>

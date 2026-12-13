@@ -76,6 +76,8 @@ end
 
 # 单只股票：按除权日历年聚合每股分红 → 股息率（÷年末不复权收盘）+ 派息率（÷当年年报EPS）
 # 返回更新的行数
+# 口径近似：按日历 year 匹配 report_date 落在该年的年报行；美股财年（如 AAPL 9月底止）
+# 与日历年错位时 EPS 口径有偏差，属已知近似（日历年聚合与页面展示口径一致，优先保证自洽）
 def backfill_stock_indicators(stock)
   home_currency = StockDividend.home_currency(stock.market)
   dps_by_year = stock.stock_dividends

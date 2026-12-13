@@ -6,7 +6,8 @@ class StockDividendHistoryServiceTest < ActiveSupport::TestCase
     @stock = Stock.create!(symbol: "00005.HK", name: "测试港股", market: "HK")
     create_dividend("2023-06-01", "2.0", "HKD", true, "每股派港币2元")
     create_dividend("2023-09-01", "1.0", "HKD", true, "每股派港币1元")
-    create_dividend("2024-06-01", nil, "HKD", true, nil)                       # 金额解析失败行，不参与聚合
+    create_dividend("2024-06-01", nil, "HKD", true, nil)                       # 金额解析失败行（无原文），不参与聚合
+    create_dividend("2024-09-01", nil, "HKD", true, "每股派发实物股票")         # 金额解析失败行（保留原文），不得令聚合崩溃
     create_dividend("2023-08-01", "0.9", "USD", true, "每股派美元0.9元")       # 非交易币种：计次数不入合计
     create_dividend("2025-05-05", "3.0", "HKD", true, "每股派港币3元")
     create_dividend("2026-05-01", "1.5", "HKD", true, "每股派港币1.5元")

@@ -13,12 +13,13 @@ module DataSources
     PAGE_SIZE = 200
 
     # 文本中的币种金额对，如 [["美元","0.1"],["港元","0.783194"]]
+    # 只保留与 StockDividend 校验一致的币种（其余币种走「解析失败」分支保留原文，不入数值列）
     CURRENCY_PATTERN = /(港币|港元|美元|人民币|加元|欧元|日元|澳元)([\d.]+)元/.freeze
     CURRENCY_MAP = {
       "港币" => "HKD", "港元" => "HKD",
-      "美元" => "USD", "人民币" => "CNY",
-      "加元" => "CAD", "欧元" => "EUR", "日元" => "JPY", "澳元" => "AUD"
+      "美元" => "USD", "人民币" => "CNY"
     }.freeze
+    HOME_CURRENCIES = %w[HKD CNY USD].freeze
     NO_DIVIDEND_TEXT = "未派发或宣派股息".freeze
 
     class << self
@@ -66,14 +67,17 @@ module DataSources
         events.uniq { |e| e[:ex_date] }.sort_by { |e| e[:ex_date] }
       end
 
-      # 解析方案文本金额：优先港币/港元，其次原币种
+      # 解析方案文本金额：港币金额全量相加（方案文本可能同段列出中期+特别两笔）；
+      # 无港币时退回公告原币种（仅 CNY/USD，见 HOME_CURRENCIES）
       # 返回 [cash, currency, note]；note 非空表示解析异常（金额保留原文不入数值列）
       def parse_amount(plan)
         pairs = plan.scan(CURRENCY_PATTERN)
         return [nil, nil, "金额解析失败: #{plan}"] if pairs.empty?
 
-        if (hkd = pairs.find { |c, _| CURRENCY_MAP[c] == "HKD" })
-          [BigDecimal(hkd[1]), "HKD", nil]
+        hkd_pairs = pairs.select { |c, _| CURRENCY_MAP[c] == "HKD" }
+        if hkd_pairs.any?
+          total = hkd_pairs.reduce(BigDecimal(0)) { |acc, (_, v)| acc + BigDecimal(v) }
+          [total, "HKD", nil]
         else
           c, v = pairs.first
           currency = CURRENCY_MAP[c]

@@ -70,9 +70,11 @@ class StockDividendHistoryService
   end
 
   # 年度方案摘要（cell title 用）：当年各次方案原文串接
+  # 只取有金额的行（港股解析失败行 plan_desc 非空但 cash 为 nil，混入会令 BigDecimal("") 崩溃）
   def plans_by_year(implemented, years)
     rows = implemented.where(currency: @home_currency)
                       .where.not(plan_desc: nil)
+                      .where.not(cash_per_share: nil)
                       .order(:ex_date)
                       .pluck(Arel.sql(year_group_sql), :plan_desc, :cash_per_share)
     summaries = Hash.new { |h, k| h[k] = [] }

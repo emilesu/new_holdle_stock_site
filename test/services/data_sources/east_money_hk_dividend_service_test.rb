@@ -14,7 +14,11 @@ class EastMoneyHkDividendServiceTest < ActiveSupport::TestCase
       # 未派发 → 跳过
       { "EX_DIVIDEND_DATE" => nil, "NOTICE_DATE" => "2026/03/01", "REPORT_TYPE" => "年度分配", "PLAN_EXPLAIN" => "未派发或宣派股息" },
       # 金额解析失败 → 入库但金额为空、保留原文
-      { "EX_DIVIDEND_DATE" => "2025/05/14", "NOTICE_DATE" => "2025/04/01", "REPORT_TYPE" => "一季度分配", "PLAN_EXPLAIN" => "每股派发实物股票" }
+      { "EX_DIVIDEND_DATE" => "2025/05/14", "NOTICE_DATE" => "2025/04/01", "REPORT_TYPE" => "一季度分配", "PLAN_EXPLAIN" => "每股派发实物股票" },
+      # 同段两笔港币 → 相加
+      { "EX_DIVIDEND_DATE" => "2025/08/14", "NOTICE_DATE" => "2025/07/01", "REPORT_TYPE" => "中期分配", "PLAN_EXPLAIN" => "中期股息每股港币5.3元，特别股息每股港币2.2元" },
+      # 校验外币种（加元）→ 金额不入数值列、保留原文
+      { "EX_DIVIDEND_DATE" => "2025/11/06", "NOTICE_DATE" => "2025/10/01", "REPORT_TYPE" => "三季度分配", "PLAN_EXPLAIN" => "每股派加元1.5元" }
     ])
   end
 
@@ -23,7 +27,7 @@ class EastMoneyHkDividendServiceTest < ActiveSupport::TestCase
   test "方案文本解析：优先港币金额，两种写法都识别" do
     result = Service.refresh(@stock)
 
-    assert_equal 3, result[:total] # 未派发行被跳过
+    assert_equal 5, result[:total] # 未派发行被跳过
 
     may = @stock.stock_dividends.find_by(ex_date: Date.new(2026, 8, 13))
     assert_equal BigDecimal("0.784088"), may.cash_per_share
@@ -33,6 +37,13 @@ class EastMoneyHkDividendServiceTest < ActiveSupport::TestCase
     nov = @stock.stock_dividends.find_by(ex_date: Date.new(2026, 11, 5))
     assert_equal BigDecimal("0.783194"), nov.cash_per_share
     assert_equal "HKD", nov.currency
+
+    interim = @stock.stock_dividends.find_by(ex_date: Date.new(2025, 8, 14))
+    assert_equal BigDecimal("7.5"), interim.cash_per_share # 5.3 + 2.2
+
+    cad = @stock.stock_dividends.find_by(ex_date: Date.new(2025, 11, 6))
+    assert_nil cad.cash_per_share
+    assert cad.note.present?
   end
 
   test "金额解析失败的行保留原文、金额为空" do

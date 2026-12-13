@@ -67,7 +67,7 @@ module DataSources
             share_ratio: nil,
             note: adjusted ? "已按拆股比例反算还原当年公告口径" : nil
           }
-        end.sort_by { |e| e[:ex_date] }
+        end.sort_by { |e| e[:ex_date] }.uniq { |e| e[:ex_date] } # 同日去重对齐 CN/HK，防同批 payload 撞唯一键
       end
 
       # Yahoo 调整后金额 → 当年公告口径；返回 [cash, 是否有调整]
