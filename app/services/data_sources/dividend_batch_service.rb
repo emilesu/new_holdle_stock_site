@@ -43,12 +43,6 @@ module DataSources
         text
       end
 
-      # 目标数量（供调用方在开始前写入进度基数）；market=ALL 返回三市场之和
-      def target_total(market: "CN", stock_ids: nil, after_stock_id: nil, limit: nil)
-        markets = market.to_s.upcase == "ALL" ? ALL_MARKETS : [market.to_s.upcase]
-        markets.sum { |m| target_stocks(m, stock_ids, after_stock_id, limit).count }
-      end
-
       private
 
       def fetch_market(market, stock_ids, after_stock_id, limit, stats)
@@ -62,6 +56,7 @@ module DataSources
         stocks.each_with_index do |stock, index|
           ok = false
           events = 0
+          error = nil
           begin
             result = service.constantize.refresh(stock)
             ok = true
@@ -70,10 +65,11 @@ module DataSources
             stats[:events] += events
           rescue => e
             stats[:failed] += 1
+            error = e
             Rails.logger.error "[DividendBatch] #{stock.symbol} 失败：#{e.message}"
           end
 
-          SyncStateRecorder.record(stock, :dividend, ok: ok)
+          SyncStateRecorder.record(stock, :dividend, ok: ok, error: error)
           CrawlContext.current&.tick(unit_id: stock.id, ok: ok)
 
           puts "  进度 [#{index + 1}/#{stocks.count}] #{stock.symbol}" if ((index + 1) % 100).zero?
