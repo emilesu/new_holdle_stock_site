@@ -181,7 +181,8 @@ class StocksController < ApplicationController
       :cash_to_assets_ratio, :receivable_turnover, :avg_collection_days,
       :fixed_asset_turnover, :fixed_asset_turnover_days, :cash_and_cash_equivalents,
       :operating_cash_flow, :investing_cash_flow, :financing_cash_flow,
-      :net_cash_change, :cash_flow_ratio
+      :net_cash_change, :cash_flow_ratio,
+      :dividend_dps, :dividend_count, :dividend_yield, :dividend_payout
     ]
   end
 
@@ -190,6 +191,11 @@ class StocksController < ApplicationController
   end
 
   def fetch_indicator_detail(stock, indicator_key, scope)
+    # 分红历史 4 指标：数据源是 stock_dividends/回填字段，不走 financial_indicators 指标管线
+    if DIVIDEND_INDICATOR_INFO.key?(indicator_key.to_sym)
+      return fetch_dividend_detail(stock, indicator_key)
+    end
+
     data_points = if scope == "quarter"
       # 季报：所有期次串成一条线，每点附带 period_type 供前端按类型逐点着色
       stock.recent_quarter_periods.map do |period|
@@ -219,9 +225,79 @@ class StocksController < ApplicationController
     }
   end
 
+  # ── 分红历史弹窗指标（详情页「分红历史」卡行点击）────────────────────
+  DIVIDEND_INDICATOR_INFO = {
+    dividend_dps: {
+      name: "每股现金分红", unit: "元/股",
+      description: "按除权日历年聚合的当年已实施现金分红合计（公告口径，币种为股票交易币种）；今年已实施与待实施列不参与趋势。",
+      formula: "Σ 当年各次每股派息（美股已按拆股比例反算还原当年公告金额）"
+    },
+    dividend_count: {
+      name: "分红次数", unit: "次",
+      description: "当年实施现金分红的次数（含非交易币种的分红事件）；次数多说明回报频率稳定，如港股常见一年两次。",
+      formula: "当年已实施的现金分红事件数"
+    },
+    dividend_yield: {
+      name: "股息率", unit: "%",
+      description: "按年末收盘价折算的当年分红回报率，用于横向比较持有回报；未回填的年份显示空值。",
+      formula: "当年每股分红合计 ÷ 当年末不复权收盘价 × 100",
+      interpretation: { good: "3% 以上：现金回报较为可观", normal: "1%~3%：常规水平", poor: "长期接近 0：回报依赖股价上涨" }
+    },
+    dividend_payout: {
+      name: "派息率", unit: "%",
+      description: "分红占盈利的比例，衡量分红可持续性；亏损年分红（EPS≤0）不计算。",
+      formula: "当年每股分红合计 ÷ 当年年报基本每股收益 × 100",
+      interpretation: { excellent: "30% 以下：留足再投入空间", good: "30%~70%：兼顾回报与成长", poor: "长期超过 100%：不可持续，需警惕" }
+    }
+  }.freeze
+
+  def fetch_dividend_detail(stock, indicator_key)
+    history = StockDividendHistoryService.call(stock)
+    info = DIVIDEND_INDICATOR_INFO[indicator_key.to_sym]
+
+    data_points = history[:years].map do |year|
+      value = dividend_indicator_value(history, indicator_key, year)
+      {
+        label: year.to_s,
+        value: value,
+        formatted: format_dividend_value(value, indicator_key)
+      }
+    end
+
+    {
+      stock_symbol: stock.symbol,
+      stock_name: stock.name,
+      indicator_key: indicator_key,
+      indicator_name: info[:name],
+      scope: "annual",
+      data_points: data_points,
+      description: info[:description],
+      formula: info[:formula],
+      interpretation: info[:interpretation],
+      unit: info[:unit]
+    }
+  end
+
+  def dividend_indicator_value(history, indicator_key, year)
+    case indicator_key.to_sym
+    when :dividend_dps then history[:dps][year]&.to_f
+    when :dividend_count then history[:count][year]
+    when :dividend_yield then history[:indicators][year]&.dig(1)&.to_f
+    when :dividend_payout then history[:indicators][year]&.dig(2)&.to_f
+    end
+  end
+
+  def format_dividend_value(value, indicator_key)
+    return "-" if value.nil?
+
+    case indicator_key.to_sym
+    when :dividend_count then value.to_i.to_s
+    else format("%.2f", value)
+    end
+  end
+
   # 趋势图单点：label 为 x 轴显示文案（年报 2025 / 季报 2026中报）
-  def build_data_point(label, data, indicator_key)
-    value = data&.[](indicator_key.to_sym)
+  def build_data_point(label, data, indicator_key)    value = data&.[](indicator_key.to_sym)
     point = {
       label: label,
       value: value,

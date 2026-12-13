@@ -1,5 +1,5 @@
-<%# 分红历史卡：横向年份列（与四张财务表同款滚动），右侧两列为「今年已实施 / 待实施」 %>
-<%# 口径：每股现金分红按公告口径直接相加；股息率/派息率读 financial_indicators 回填字段 %>
+<%# 分红历史卡：交互与四张财务表完全对齐（行点击弹窗 + 滚动阴影 + 右侧两列 md 固定） %>
+<%# 口径：每股现金分红按公告口径相加（除权日历年聚合）；股息率/派息率读 financial_indicators 回填字段 %>
 <%
   dps_by_year = history[:dps]
   count_by_year = history[:count]
@@ -8,6 +8,7 @@
   years = history[:years]
   current = history[:current_year]
   pending = history[:pending]
+  market_col = market_financial_column_classes(@stock.market)
 
   format_dps = ->(value) {
     return '-' if value.nil?
@@ -15,65 +16,64 @@
     number_with_precision(value.to_f, precision: 4, strip_insignificant_zeros: true)
   }
   format_ratio = ->(value) { value.present? ? number_with_precision(value.to_f, precision: 2, strip_insignificant_zeros: true) : '-' }
+  pending_dps_text = pending[:count].zero? ? '-' : format_dps.call(pending[:dps])
 %>
-<div class="bg-white hl-card overflow-hidden" id="dividend-history">
+<div class="bg-white hl-card overflow-hidden <%= market_col[:hover] %>" id="dividend-history" data-controller="financial-table">
   <div class="px-6 py-4 border-b border-line">
     <h2 class="text-hl-16 font-semibold text-ink">分红历史 <span class="text-hl-12 text-muted-4 ml-2">Dividend History</span> <span class="text-hl-12 text-muted-4 ml-2">(单位：<%= financial_unit %>/股)</span></h2>
   </div>
   <% if history[:empty] %>
     <div class="px-6 py-10 text-center">
       <p class="text-hl-13 text-muted">上市以来暂无分红记录</p>
-      <p class="text-hl-11 text-muted-4 mt-1">该公司尚未派发现金股息，仅收录已实施的现金分红（送股/转增不计入）</p>
     </div>
   <% else %>
-    <div class="overflow-x-auto">
+    <div class="overflow-x-auto" data-financial-table-target="scroll" data-action="mouseover->financial-table#zoneEnter mouseleave->financial-table#zoneLeave">
       <table class="w-full">
         <thead>
           <tr>
             <th class="text-left sticky left-0 bg-bg-soft z-20 min-w-30 px-6 py-3">指标</th>
             <% years.each do |year| %>
-              <th class="px-4 py-3 text-right text-hl-11 font-semibold text-ink-soft whitespace-nowrap bg-bg-soft"><%= year %></th>
+              <th class="w-hl-hero min-w-hl-hero px-4 py-3 text-right text-hl-11 font-semibold text-ink-soft whitespace-nowrap bg-bg-soft"><%= year %></th>
             <% end %>
-            <th class="px-4 py-3 text-right text-hl-11 font-semibold text-ink-soft whitespace-nowrap bg-bg-soft border-l border-line"><%= Date.current.year %>已实施</th>
-            <th class="px-4 py-3 text-right text-hl-11 font-semibold text-ink-soft whitespace-nowrap bg-bg-soft border-l border-line">待实施</th>
+            <th class="w-30 min-w-30 px-4 py-3 text-right text-hl-11 font-semibold text-ink-soft whitespace-nowrap md:sticky md:z-20 <%= market_col[:head] %> md:shadow-[-6px_0_6px_-6px_rgba(0,0,0,0.12)] md:right-30"><%= Date.current.year %>已实施</th>
+            <th class="w-30 min-w-30 px-4 py-3 text-right text-hl-11 font-semibold text-ink-soft whitespace-nowrap md:sticky md:z-20 <%= market_col[:head] %> md:right-0">待实施</th>
           </tr>
         </thead>
         <tbody>
-          <tr>
-            <td class="px-6 py-3 text-hl-13 text-muted font-medium whitespace-nowrap sticky left-0 z-20 bg-white">每股现金分红</td>
+          <tr class="cursor-pointer indicator-row financial-row" data-indicator="dividend_dps">
+            <td class="px-6 py-3 text-hl-13 text-muted font-medium whitespace-nowrap sticky left-0 z-20 bg-white" data-hover-zone="annual">每股现金分红</td>
             <% years.each do |year| %>
-              <td class="px-4 py-3 text-right text-hl-13 text-ink whitespace-nowrap" title="<%= plans[year] %>"><%= format_dps.call(dps_by_year[year]) %></td>
+              <td class="w-hl-hero min-w-hl-hero px-4 py-3 text-right text-hl-13 text-ink" data-scope="annual" data-hover-zone="annual" title="<%= plans[year] %>"><%= format_dps.call(dps_by_year[year]) %></td>
             <% end %>
-            <td class="px-4 py-3 text-right text-hl-13 text-ink whitespace-nowrap border-l border-line"><%= format_dps.call(current[:dps]) %></td>
-            <td class="px-4 py-3 text-right text-hl-13 text-muted-2 whitespace-nowrap border-l border-line" title="<%= pending[:count].zero? ? '该数据源无分红预告' : '已公告未除权的分红预告' %>"><%= pending[:count].zero? ? '-' : format_dps.call(pending[:dps]) %></td>
+            <td class="w-30 min-w-30 px-4 py-3 text-right text-hl-13 text-ink md:sticky md:z-20 <%= market_col[:cell] %> md:shadow-[-6px_0_6px_-6px_rgba(0,0,0,0.12)] md:right-30" data-scope="annual" data-hover-zone="annual"><%= format_dps.call(current[:dps]) %></td>
+            <td class="w-30 min-w-30 px-4 py-3 text-right text-hl-13 text-muted-2 md:sticky md:z-20 <%= market_col[:cell] %> md:right-0" data-scope="annual" data-hover-zone="annual" title="<%= pending[:count].zero? ? '该数据源无分红预告' : '已公告未除权的分红预告' %>"><%= pending_dps_text %></td>
           </tr>
-          <tr>
-            <td class="px-6 py-3 text-hl-13 text-muted font-medium whitespace-nowrap sticky left-0 z-20 bg-white">分红次数</td>
+          <tr class="cursor-pointer indicator-row financial-row" data-indicator="dividend_count">
+            <td class="px-6 py-3 text-hl-13 text-muted font-medium whitespace-nowrap sticky left-0 z-20 bg-white" data-hover-zone="annual">分红次数</td>
             <% years.each do |year| %>
-              <td class="px-4 py-3 text-right text-hl-13 text-muted-2 whitespace-nowrap"><%= count_by_year[year] %></td>
+              <td class="w-hl-hero min-w-hl-hero px-4 py-3 text-right text-hl-13 text-muted-2" data-scope="annual" data-hover-zone="annual"><%= count_by_year[year] %></td>
             <% end %>
-            <td class="px-4 py-3 text-right text-hl-13 text-muted-2 whitespace-nowrap border-l border-line"><%= current[:count] %></td>
-            <td class="px-4 py-3 text-right text-hl-13 text-muted-2 whitespace-nowrap border-l border-line"><%= pending[:count] %></td>
+            <td class="w-30 min-w-30 px-4 py-3 text-right text-hl-13 text-muted-2 md:sticky md:z-20 <%= market_col[:cell] %> md:shadow-[-6px_0_6px_-6px_rgba(0,0,0,0.12)] md:right-30" data-scope="annual" data-hover-zone="annual"><%= current[:count] %></td>
+            <td class="w-30 min-w-30 px-4 py-3 text-right text-hl-13 text-muted-2 md:sticky md:z-20 <%= market_col[:cell] %> md:right-0" data-scope="annual" data-hover-zone="annual"><%= pending[:count] %></td>
           </tr>
-          <tr>
-            <td class="px-6 py-3 text-hl-13 text-muted font-medium whitespace-nowrap sticky left-0 z-20 bg-white">股息率(%)</td>
+          <tr class="cursor-pointer indicator-row financial-row" data-indicator="dividend_yield">
+            <td class="px-6 py-3 text-hl-13 text-muted font-medium whitespace-nowrap sticky left-0 z-20 bg-white" data-hover-zone="annual">股息率(%)</td>
             <% years.each do |year| %>
-              <td class="px-4 py-3 text-right text-hl-13 text-muted-2 whitespace-nowrap" title="当年每股分红 ÷ 当年末收盘价"><%= format_ratio.call(indicators[year]&.dig(1)) %></td>
+              <td class="w-hl-hero min-w-hl-hero px-4 py-3 text-right text-hl-13 text-muted-2" data-scope="annual" data-hover-zone="annual" title="当年每股分红 ÷ 当年末收盘价"><%= format_ratio.call(indicators[year]&.dig(1)) %></td>
             <% end %>
-            <td class="px-4 py-3 text-right text-hl-13 text-muted-2 whitespace-nowrap border-l border-line">-</td>
-            <td class="px-4 py-3 text-right text-hl-13 text-muted-2 whitespace-nowrap border-l border-line">-</td>
+            <td class="w-30 min-w-30 px-4 py-3 text-right text-hl-13 text-muted-2 md:sticky md:z-20 <%= market_col[:cell] %> md:shadow-[-6px_0_6px_-6px_rgba(0,0,0,0.12)] md:right-30" data-scope="annual" data-hover-zone="annual">-</td>
+            <td class="w-30 min-w-30 px-4 py-3 text-right text-hl-13 text-muted-2 md:sticky md:z-20 <%= market_col[:cell] %> md:right-0" data-scope="annual" data-hover-zone="annual">-</td>
           </tr>
-          <tr>
-            <td class="px-6 py-3 text-hl-13 text-muted font-medium whitespace-nowrap sticky left-0 z-20 bg-white">派息率(%)</td>
+          <tr class="cursor-pointer indicator-row financial-row" data-indicator="dividend_payout">
+            <td class="px-6 py-3 text-hl-13 text-muted font-medium whitespace-nowrap sticky left-0 z-20 bg-white" data-hover-zone="annual">派息率(%)</td>
             <% years.each do |year| %>
-              <td class="px-4 py-3 text-right text-hl-13 text-muted-2 whitespace-nowrap" title="当年每股分红 ÷ 当年年报EPS"><%= format_ratio.call(indicators[year]&.dig(2)) %></td>
+              <td class="w-hl-hero min-w-hl-hero px-4 py-3 text-right text-hl-13 text-muted-2" data-scope="annual" data-hover-zone="annual" title="当年每股分红 ÷ 当年年报EPS"><%= format_ratio.call(indicators[year]&.dig(2)) %></td>
             <% end %>
-            <td class="px-4 py-3 text-right text-hl-13 text-muted-2 whitespace-nowrap border-l border-line">-</td>
-            <td class="px-4 py-3 text-right text-hl-13 text-muted-2 whitespace-nowrap border-l border-line">-</td>
+            <td class="w-30 min-w-30 px-4 py-3 text-right text-hl-13 text-muted-2 md:sticky md:z-20 <%= market_col[:cell] %> md:shadow-[-6px_0_6px_-6px_rgba(0,0,0,0.12)] md:right-30" data-scope="annual" data-hover-zone="annual">-</td>
+            <td class="w-30 min-w-30 px-4 py-3 text-right text-hl-13 text-muted-2 md:sticky md:z-20 <%= market_col[:cell] %> md:right-0" data-scope="annual" data-hover-zone="annual">-</td>
           </tr>
         </tbody>
       </table>
     </div>
-    <p class="text-hl-13 text-muted-4 px-1 pb-3">每股现金分红按公告口径相加（除权日历年聚合）；股息率/派息率按年报口径回填，除权实施后更新。待实施列为已公告未除权的分红预告（美股数据源无预告）。送股/转增不计入分红。</p>
   <% end %>
 </div>

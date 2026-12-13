@@ -63,6 +63,9 @@ module DataSources
             events = result[:total]
             stats[:success] += 1
             stats[:events] += events
+            # 对齐财务爬虫 touch_if_changed 模式：详情页弹窗缓存（indicator_detail，
+            # 键含 stock.updated_at，6h 过期）与数据缓存依赖 touch 立即失效
+            stock.touch
           rescue => e
             stats[:failed] += 1
             error = e
