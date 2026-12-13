@@ -15,6 +15,7 @@ class Stock < ApplicationRecord
   has_many :financial_indicators, through: :financial_reports
   has_many :quality_profiles, dependent: :destroy
   has_many :stock_monthly_bars, dependent: :destroy
+  has_many :stock_dividends, dependent: :destroy
   has_many :stock_data_sync_states, dependent: :destroy
   has_many :data_quality_issues, dependent: :destroy
 

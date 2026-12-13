@@ -63,6 +63,9 @@ class StocksController < ApplicationController
     # 右侧同比两列：[去年同期同一期次, 最近一期定期报告]
     @quarter_columns = @detail_financials[:quarters]
 
+    # 分红历史卡：横向年份列 + 今年已实施/待实施两列（详情见 StockDividendHistoryService）
+    @dividend_history = StockDividendHistoryService.call(@stock)
+
     # 课程学员（268）及以上才享有金字塔分值排序；访客保持近五年ROE排序（原有体验）
     @is_member = member_comparison_view?
 

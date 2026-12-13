@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[7.1].define(version: 2026_12_09_130000) do
+ActiveRecord::Schema[7.1].define(version: 2026_12_13_080000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "plpgsql"
 
@@ -596,6 +596,24 @@ ActiveRecord::Schema[7.1].define(version: 2026_12_09_130000) do
     t.index ["stock_id", "data_type"], name: "idx_stock_data_sync_states_stock_type", unique: true
   end
 
+  create_table "stock_dividends", comment: "股票现金分红事件表（A股东财/港股东财F10/美股Yahoo）", force: :cascade do |t|
+    t.bigint "stock_id", null: false
+    t.date "ex_date", null: false, comment: "除权日"
+    t.decimal "cash_per_share", precision: 20, scale: 6, comment: "每股现金分红（公告口径、公告币种；美股已按拆股比例反算还原当年实际金额）"
+    t.string "currency", default: "CNY", null: false, comment: "币种（CNY/HKD/USD）"
+    t.string "plan_desc", comment: "方案原文（A股：10派256.00元(含税)；港股：每股派美元0.1元(相当于港币0.784088元)）"
+    t.string "kind", comment: "类型：annual年度/interim中期/quarterly季度/special特别/other"
+    t.string "source", null: false, comment: "来源：eastmoney_cn/eastmoney_hk/yahoo"
+    t.boolean "implemented", default: true, null: false, comment: "是否已除权实施（false=已公告待实施，美股无预告数据恒为true）"
+    t.decimal "share_ratio", precision: 20, scale: 6, comment: "每股送转比例（送+转，仅入库不展示）"
+    t.string "note", comment: "备注（如美股拆股反算说明、港股金额解析失败等）"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["stock_id", "ex_date"], name: "index_stock_dividends_on_stock_id_and_ex_date", unique: true
+    t.index ["stock_id", "implemented"], name: "index_stock_dividends_on_stock_id_and_implemented"
+    t.index ["stock_id"], name: "index_stock_dividends_on_stock_id"
+  end
+
   create_table "stock_monthly_bars", comment: "股票月K线数据表（含前复权/后复权两套价格）", force: :cascade do |t|
     t.bigint "stock_id", null: false, comment: "股票ID，关联stocks表"
     t.string "market", default: "CN", null: false, comment: "市场类型"
@@ -819,6 +837,7 @@ ActiveRecord::Schema[7.1].define(version: 2026_12_09_130000) do
   add_foreign_key "solid_queue_recurring_executions", "solid_queue_jobs", column: "job_id", on_delete: :cascade
   add_foreign_key "solid_queue_scheduled_executions", "solid_queue_jobs", column: "job_id", on_delete: :cascade
   add_foreign_key "stock_data_sync_states", "stocks"
+  add_foreign_key "stock_dividends", "stocks"
   add_foreign_key "stock_monthly_bars", "stocks"
   add_foreign_key "usage_logs", "api_keys"
   add_foreign_key "usage_logs", "users"
