@@ -4,9 +4,9 @@
     join 未覆盖的行照常展示技术判定，仅不显示财务标注（兜底常态，非异常）；移动端两列=三行堆叠 %>
 <% ov = @overlay[row.code.to_s.upcase] %>
 <% stk = ov && ov[:stock] # Stock 对象随 overlay 一次加载（评审修复2） %>
-<%# 契约 v0.8.1/v0.8.2：shadow 影子行整行灰化（置底分区由各档区块负责，无逐票说明文字） %>
+<%# 契约 v0.8.1/v0.8.2：shadow 影子行与普通票同组混排（2026-12-14 老板定），仅以「持仓中·第N月」角标区分 %>
 <% shadow_row = row.subtag == WindowWatchSnapshotStock::IN_POSITION_SHADOW %>
-<div class="relative px-5 py-3 grid <%= WindowWatchHelper::WW_CARD_GRID %> gap-x-4 gap-y-1.5 items-center hover:bg-bg-soft cursor-pointer<%=" opacity-60" if shadow_row %>"
+<div class="relative px-5 py-3 grid <%= WindowWatchHelper::WW_CARD_GRID %> gap-x-4 gap-y-1.5 items-center hover:bg-bg-soft cursor-pointer"
      data-stock-url="<%= stk ? stock_path(stk) : stock_path(row.code.upcase) %>">
   <%# ① 身份（名称/代码 + 板块 · 行业 + 已收藏星标）：星标=纯展示标记（老板 2026-11-25 更正，对齐金字塔页），
       已收藏才显示实心星（市场主题色），未收藏不显示任何控件；收藏交互在个股详情页 %>

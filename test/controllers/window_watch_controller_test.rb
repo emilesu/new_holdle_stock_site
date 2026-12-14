@@ -319,7 +319,7 @@ class WindowWatchControllerTest < ActionDispatch::IntegrationTest
     refute_includes seg, "泸州老窖"
   end
 
-  test "v0.8.1/v0.8.2：shadow 影子行置底分区+持仓中角标，不与普通票混排，释义入术语说明" do
+  test "v0.8.1/v0.8.2：shadow 影子行与普通票同组混排+持仓中角标，释义入术语说明（2026-12-14 老板定）" do
     ww_create_shadow_stocks!
     WindowWatch::SnapshotIngest.call(payload: ww_payload(rows: WW_STOCKS + [WW_T1_SHADOW_ROW, WW_T2P1_SHADOW_ROW]), source_ip: "127.0.0.1")
     ww_give_financials("SH600908", roes: [16, 17, 18])
@@ -330,19 +330,16 @@ class WindowWatchControllerTest < ActionDispatch::IntegrationTest
     t1seg = body[/<section id="ww-t1".*?<\/section>/m].to_s
     assert_includes t1seg, "无锡银行"
     assert_includes t1seg, "持仓中·第18月"
-    assert_includes t1seg, "持仓中影子 · 1 只"
-    assert_operator t1seg.index("招商银行"), :<, t1seg.index("无锡银行"), "影子行置底，不与普通票混排"
+    refute_includes t1seg, "持仓中影子 ·" # 置底分区已撤销（老板 2026-12-14 定）
     p1seg = body[/<section id="ww-t2p1".*?<\/section>/m].to_s
     assert_includes p1seg, "国电南瑞"
     assert_includes p1seg, "持仓中·第3月"
     # 角标释义进页面既有术语说明折叠区（无逐票说明文字）
     assert_includes body, "持仓中·第N月（影子）"
-    # 全量视图：影子行页内置底分区（跨页殿后由 SHADOW_LAST_ORDER 保证），不与普通票混排
+    # 全量视图：影子行随排序混排，仅角标区分
     get window_watch_path(view: "all")
-    fb = response.body
-    assert_includes fb, "持仓中影子 · 本页 2 只"
-    assert_includes fb, "持仓中·第18月"
-    assert_operator fb.index("中国核电"), :<, fb.index("无锡银行"), "全量视图影子行殿后"
+    assert_includes response.body, "无锡银行"
+    assert_includes response.body, "持仓中·第18月"
   end
 
   test "v1.1 兼容降级：无逐股行时④区块仅全量计数提示" do

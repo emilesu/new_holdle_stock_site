@@ -1,6 +1,6 @@
 <%# ①开窗观察（§三③ + R1）：排序=金字塔综合分降序（同分贴0轴优先）；top10 展示，其余折叠；计数条锚点 ww-t1
-    契约 v0.8.1：④影子行（subtag=in_position_shadow）置底分区灰化，不与普通票混排 %>
-<% normal_rows, shadow_rows = ww_split_shadow(rows) %>
+    契约 v0.8.1：④影子行（subtag=in_position_shadow）与普通票同组混排（2026-12-14 老板定，推翻置底分区），
+    仅以「持仓中·第N月」角标区分 %>
 <section id="ww-t1" class="hl-card scroll-mt-24">
   <div class="px-5 py-4 border-b border-line">
     <h2 class="text-hl-16 font-semibold text-ink">① 开窗观察
@@ -8,39 +8,20 @@
     </h2>
     <p class="text-hl-12 text-muted mt-1.5"><%= WindowWatchHelper::TIER_SUBTITLES["T1"] %></p>
   </div>
-  <% if normal_rows.empty? && shadow_rows.empty? %>
+  <% if rows.empty? %>
     <p class="px-5 py-6 text-hl-13 text-muted-3">本月开窗观察暂无股票</p>
   <% else %>
     <%= render "column_header" %>
-    <% unless normal_rows.empty? %>
-      <div class="divide-y divide-line" data-controller="ww-row-link">
-        <% normal_rows.first(WindowWatchHelper::TOP_DISPLAY).each do |row| %><%= render "stock_row", row: row %><% end %>
-      </div>
-      <% if normal_rows.size > WindowWatchHelper::TOP_DISPLAY %>
-        <details class="border-t border-line">
-          <summary class="px-5 py-2.5 cursor-pointer select-none list-none text-hl-12 text-muted hover:text-ink [&::-webkit-details-marker]:hidden">展开其余 <%= normal_rows.size - WindowWatchHelper::TOP_DISPLAY %> 只</summary>
-          <div class="divide-y divide-line border-t border-line" data-controller="ww-row-link">
-            <% normal_rows.drop(WindowWatchHelper::TOP_DISPLAY).each do |row| %><%= render "stock_row", row: row %><% end %>
-          </div>
-        </details>
-      <% end %>
-    <% end %>
-    <% if shadow_rows.any? %>
-      <%# 影子分区：灰底置底，同套 R1 top10 折叠；无逐票说明文字（角标释义统一在术语说明折叠区） %>
-      <div class="<%= 'border-t border-line' unless normal_rows.empty? %> bg-bg-mute/60">
-        <p class="px-5 py-2 text-hl-12 text-muted-3">持仓中影子 · <%= shadow_rows.size %> 只（已入场未出场的持仓票，本档形态仍成立时保留在此观察）</p>
-        <div class="divide-y divide-line" data-controller="ww-row-link">
-          <% shadow_rows.first(WindowWatchHelper::TOP_DISPLAY).each do |row| %><%= render "stock_row", row: row %><% end %>
+    <div class="divide-y divide-line" data-controller="ww-row-link">
+      <% rows.first(WindowWatchHelper::TOP_DISPLAY).each do |row| %><%= render "stock_row", row: row %><% end %>
+    </div>
+    <% if rows.size > WindowWatchHelper::TOP_DISPLAY %>
+      <details class="border-t border-line">
+        <summary class="px-5 py-2.5 cursor-pointer select-none list-none text-hl-12 text-muted hover:text-ink [&::-webkit-details-marker]:hidden">展开其余 <%= rows.size - WindowWatchHelper::TOP_DISPLAY %> 只</summary>
+        <div class="divide-y divide-line border-t border-line" data-controller="ww-row-link">
+          <% rows.drop(WindowWatchHelper::TOP_DISPLAY).each do |row| %><%= render "stock_row", row: row %><% end %>
         </div>
-        <% if shadow_rows.size > WindowWatchHelper::TOP_DISPLAY %>
-          <details class="border-t border-line">
-            <summary class="px-5 py-2.5 cursor-pointer select-none list-none text-hl-12 text-muted hover:text-ink [&::-webkit-details-marker]:hidden">展开其余 <%= shadow_rows.size - WindowWatchHelper::TOP_DISPLAY %> 只</summary>
-            <div class="divide-y divide-line border-t border-line" data-controller="ww-row-link">
-              <% shadow_rows.drop(WindowWatchHelper::TOP_DISPLAY).each do |row| %><%= render "stock_row", row: row %><% end %>
-            </div>
-          </details>
-        <% end %>
-      </div>
+      </details>
     <% end %>
   <% end %>
 </section>
