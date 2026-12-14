@@ -329,17 +329,17 @@ class WindowWatchControllerTest < ActionDispatch::IntegrationTest
     body = response.body
     t1seg = body[/<section id="ww-t1".*?<\/section>/m].to_s
     assert_includes t1seg, "无锡银行"
-    assert_includes t1seg, "持仓中·第18月"
+    assert_includes t1seg, "影子·第18月"
     refute_includes t1seg, "持仓中影子 ·" # 置底分区已撤销（老板 2026-12-14 定）
     p1seg = body[/<section id="ww-t2p1".*?<\/section>/m].to_s
     assert_includes p1seg, "国电南瑞"
-    assert_includes p1seg, "持仓中·第3月"
+    assert_includes p1seg, "影子·第3月"
     # 角标释义进页面既有术语说明折叠区（无逐票说明文字）
-    assert_includes body, "持仓中·第N月（影子）"
+    assert_includes body, "影子·第N月"
     # 全量视图：影子行随排序混排，仅角标区分
     get window_watch_path(view: "all")
     assert_includes response.body, "无锡银行"
-    assert_includes response.body, "持仓中·第18月"
+    assert_includes response.body, "影子·第18月"
   end
 
   test "v1.1 兼容降级：无逐股行时④区块仅全量计数提示" do
