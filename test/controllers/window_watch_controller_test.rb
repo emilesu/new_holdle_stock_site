@@ -337,6 +337,12 @@ class WindowWatchControllerTest < ActionDispatch::IntegrationTest
     assert_includes p1seg, "持仓中·第3月"
     # 角标释义进页面既有术语说明折叠区（无逐票说明文字）
     assert_includes body, "持仓中·第N月（影子）"
+    # 全量视图：影子行页内置底分区（跨页殿后由 SHADOW_LAST_ORDER 保证），不与普通票混排
+    get window_watch_path(view: "all")
+    fb = response.body
+    assert_includes fb, "持仓中影子 · 本页 2 只"
+    assert_includes fb, "持仓中·第18月"
+    assert_operator fb.index("中国核电"), :<, fb.index("无锡银行"), "全量视图影子行殿后"
   end
 
   test "v1.1 兼容降级：无逐股行时④区块仅全量计数提示" do

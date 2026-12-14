@@ -10,6 +10,9 @@ class WindowWatchController < ApplicationController
     "open_month_desc" => "window_watch_snapshot_stocks.open_month DESC NULLS LAST",
     "sa_run_desc" => "window_watch_snapshot_stocks.sa_run DESC"
   }.freeze
+  # 契约 v0.8.1/v0.8.2：影子行在全量视图恒殿后（布尔表达式 ASC：普通行 false 在前，shadow true 在后），
+  # 与预设视图「影子置底分区」口径一致，跨页也不与普通票混排
+  SHADOW_LAST_ORDER = ", window_watch_snapshot_stocks.subtag = 'in_position_shadow' ASC".freeze
   PAGE_PER = 100
 
   def index
@@ -81,7 +84,7 @@ class WindowWatchController < ApplicationController
         scope = scope.where("window_watch_snapshot_stocks.name ILIKE :q OR window_watch_snapshot_stocks.code ILIKE :q OR " \
                             "window_watch_snapshot_stocks.symbol ILIKE :q OR stocks.name ILIKE :q", q: like)
       end
-      @stocks = scope.order(Arel.sql(SORT_ORDERS.fetch(@sort))).page(params[:page]).per(PAGE_PER)
+      @stocks = scope.order(Arel.sql(SORT_ORDERS.fetch(@sort) + SHADOW_LAST_ORDER)).page(params[:page]).per(PAGE_PER)
       @overlay = WindowWatch::FinancialPreset.overlay(@stocks.to_a, market: @market)
       # ⑥（2026-11-25 老板定）：全量视图与预设视图统一卡片样式 → 同样装配 sparkline 与行内收藏数据
       @sparkline = WindowWatch::MonthlySparkline.call(@stocks.to_a, snapshot_month: @snapshot.month, market: @market)

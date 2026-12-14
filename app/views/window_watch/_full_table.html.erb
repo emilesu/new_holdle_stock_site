@@ -65,9 +65,19 @@
     <p class="px-5 py-8 text-hl-13 text-muted-3"><%= @tier ? "本月#{WindowWatchHelper::TIER_NAMES[@tier]}暂无股票" : "本视图暂无股票" %></p>
   <% else %>
     <%= render "column_header" %>
+    <%# 契约 v0.8.1/v0.8.2：影子行页内置底分区（跨页殿后由 controller SHADOW_LAST_ORDER 保证） %>
+    <% page_normal, page_shadow = ww_split_shadow(@stocks.to_a) %>
     <div class="divide-y divide-line" data-controller="ww-row-link">
-      <% @stocks.each do |row| %><%= render "stock_row", row: row %><% end %>
+      <% page_normal.each do |row| %><%= render "stock_row", row: row %><% end %>
     </div>
+    <% if page_shadow.any? %>
+      <div class="border-t border-line bg-bg-mute/60">
+        <p class="px-5 py-2 text-hl-12 text-muted-3">持仓中影子 · 本页 <%= page_shadow.size %> 只（已入场未出场的持仓票，在对应档保留的影子观察行）</p>
+        <div class="divide-y divide-line" data-controller="ww-row-link">
+          <% page_shadow.each do |row| %><%= render "stock_row", row: row %><% end %>
+        </div>
+      </div>
+    <% end %>
     <div class="px-5 py-3 border-t border-line"><%= paginate @stocks %></div>
   <% end %>
 </section>
