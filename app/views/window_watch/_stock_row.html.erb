@@ -4,7 +4,7 @@
     join 未覆盖的行照常展示技术判定，仅不显示财务标注（兜底常态，非异常）；移动端两列=三行堆叠 %>
 <% ov = @overlay[row.code.to_s.upcase] %>
 <% stk = ov && ov[:stock] # Stock 对象随 overlay 一次加载（评审修复2） %>
-<%# 契约 v0.8.1/v0.8.2：shadow 影子行与普通票同组混排（2026-12-14 老板定），仅以「影子·第N月」角标区分 %>
+<%# 契约 v0.8.1/v0.8.2：shadow 影子行与普通票同组混排（2026-12-14 老板定），仅以「影子候选」角标区分 %>
 <% shadow_row = row.subtag == WindowWatchSnapshotStock::IN_POSITION_SHADOW %>
 <div class="relative px-5 py-3 grid <%= WindowWatchHelper::WW_CARD_GRID %> gap-x-4 gap-y-1.5 items-center hover:bg-bg-soft cursor-pointer"
      data-stock-url="<%= stk ? stock_path(stk) : stock_path(row.code.upcase) %>">
@@ -88,8 +88,8 @@
     <% elsif row.subtag == "sticky_micro" %>
       <span data-no-open="1"><%= ww_badge "已贴轴微柱", "本月柱值贴近 0 轴，柱值方向的可信度低" %></span>
     <% elsif shadow_row %>
-      <%# 契约 v0.8.1/v0.8.2：影子行角标=「影子·第N月」（数据源 months_in_position，随行保留）；释义在术语说明折叠区 %>
-      <span data-no-open="1"><%= ww_badge "影子·第#{row.months_in_position}月", "已按方法论入场、尚未出场的持仓票，本档形态仍成立时在此保留影子观察行；月份为已持仓月数（详见术语说明）" %></span>
+      <%# 契约 v0.8.1/v0.8.2：影子行角标=「影子候选」（2026-12-14 老板定，N月明细收进 tooltip）；释义在术语说明折叠区 %>
+      <span data-no-open="1"><%= ww_badge "影子候选", "已按方法论入场、尚未出场的持仓票，本档形态仍成立时在此保留影子观察行；已持仓第#{row.months_in_position}月（详见术语说明）" %></span>
     <% end %>
   </div>
 </div>

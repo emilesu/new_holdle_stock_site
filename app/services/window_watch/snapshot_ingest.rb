@@ -140,7 +140,7 @@ module WindowWatch
           else
             @errors << "#{symbol} subtag 非法：#{row['subtag']}" if row["subtag"].present? && !SUBTAGS.include?(row["subtag"])
             # 契约 v0.8.1/v0.8.2：shadow 影子行仅允许 T1/T2_P1；随行 entry_month/months_in_position
-            # 同④口径校验（页面「影子·第N月」角标的数据源，防渲染出垃圾值）
+            # 同④口径校验（页面「影子候选」角标 tooltip 中持仓月数的数据源，防渲染出垃圾值）
             if row["subtag"] == WindowWatchSnapshotStock::IN_POSITION_SHADOW
               unless WindowWatchSnapshotStock::SHADOW_TIERS.include?(tier)
                 @errors << "#{symbol} subtag=in_position_shadow 仅允许出现在 T1/T2_P1（当前档 #{tier}）"
