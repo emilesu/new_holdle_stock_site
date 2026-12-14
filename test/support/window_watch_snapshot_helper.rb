@@ -149,6 +149,26 @@ module WindowWatchSnapshotHelper
     end
   end
 
+  # ---- 契约 v0.8.1/v0.8.2 shadow 影子行 fixture（2026-11 判定月 DSH 锚点）----
+  # T1 shadow=无锡银行；T2_P1 shadow=国电南瑞；subtag=in_position_shadow，随行 entry_month/months_in_position
+  WW_T1_SHADOW_ROW = { symbol: "600908.SH", code: "sh600908", name: "无锡银行", industry: "银行", exchange: "SH",
+                       tier: "T1", subtag: "in_position_shadow", hist: "-0.123456", prev_hist: "0.234567",
+                       dif: "0.111111", dea: "0.222222", ratio: "0.500001",
+                       open_month: "2026-09", months_since_open: 2, last_close_month: nil, sa_run: 5,
+                       entry_month: "2025-05", months_in_position: 18 }.freeze
+  WW_T2P1_SHADOW_ROW = { symbol: "600406.SH", code: "sh600406", name: "国电南瑞", industry: "电力设备", exchange: "SH",
+                         tier: "T2_P1", subtag: "in_position_shadow", hist: "-0.345678", prev_hist: "-0.123456",
+                         dif: "0.555555", dea: "0.722222", ratio: "0.770001",
+                         open_month: nil, months_since_open: nil, last_close_month: nil, sa_run: 4,
+                         entry_month: "2026-08", months_in_position: 3 }.freeze
+
+  def ww_create_shadow_stocks!
+    { "SH600908" => "无锡银行", "SH600406" => "国电南瑞" }.each do |symbol, name|
+      Stock.create!(symbol: symbol, name: name, market: "CN", exchange: "#{symbol[0, 2]}SE",
+                    industry: "银行", status: "active")
+    end
+  end
+
   # 快照 JSON：stats/universe 由 rows 自动推导，保证默认 payload 必过校验
   # in_position: true → v1.2 五键结构（tiers.IN_POSITION 逐股明细 + in_position_count 对账）
   # market: "US" → 契约 v0.8 US 包（universe 单键 exchanges、US 免责文案、US fixture 默认行）
@@ -177,7 +197,10 @@ module WindowWatchSnapshotHelper
       "universe" => { "market" => market, "count" => all_rows.size, "exchanges" => exchanges },
       "tiers" => { "T1" => [], "T2_P2" => [], "T2_P1" => [], "T3" => [] }.tap { |t| t["IN_POSITION"] = [] if in_position },
       "stats" => { "tier_counts" => { "T1" => tc["T1"], "T2_P2" => tc["T2_P2"], "T2_P1" => tc["T2_P1"], "T3" => tc["T3"] },
-                   "in_position_count" => ip_rows.size },
+                   "in_position_count" => ip_rows.size,
+                   # 契约 v0.8.1/v0.8.2：shadow 影子计数两键必填，由 rows 自动推导（DSH 口径=对应档 shadow 行数）
+                   "shadow_in_t1_count" => rows.count { |r| r[:tier] == "T1" && r[:subtag].to_s == "in_position_shadow" },
+                   "shadow_in_t2_p1_count" => rows.count { |r| r[:tier] == "T2_P1" && r[:subtag].to_s == "in_position_shadow" } },
       "disclaimer" => market == "US" ? WW_US_DISCLAIMER : WW_DISCLAIMER
     }.tap do |p|
       all_rows.each { |r| p["tiers"][r[:tier].to_s] << r.transform_keys(&:to_s) }

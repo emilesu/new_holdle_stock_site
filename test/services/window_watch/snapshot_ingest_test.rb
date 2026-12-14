@@ -171,6 +171,65 @@ class WindowWatch::SnapshotIngestTest < ActiveSupport::TestCase
     assert_match "symbol 重复", errors.join
   end
 
+  # ---- 契约 v0.8.1/v0.8.2 shadow 影子行（④持仓票暂驻 T1/T2_P1，2026-12-13 拍板）----
+  # fixture 与 ww_create_shadow_stocks! 在 support/window_watch_snapshot_helper（控制器测试共用）
+
+  test "v0.8.1/v0.8.2 shadow 行入 T1/T2_P1 正常落库，随行字段逐位回读" do
+    ww_create_shadow_stocks!
+    snapshot, errors = ingest(ww_payload(rows: WW_STOCKS + [WW_T1_SHADOW_ROW, WW_T2P1_SHADOW_ROW]))
+    assert_empty errors
+    t1 = snapshot.stocks.find_by!(symbol: "600908.SH")
+    assert_equal "T1", t1.tier
+    assert_equal "in_position_shadow", t1.subtag
+    assert_equal "2025-05", t1.entry_month
+    assert_equal 18, t1.months_in_position
+    p1 = snapshot.stocks.find_by!(symbol: "600406.SH")
+    assert_equal "T2_P1", p1.tier
+    assert_equal "in_position_shadow", p1.subtag
+    assert_equal 3, p1.months_in_position
+  end
+
+  test "v0.8.2 shadow 行出现在非 T1/T2_P1 档 422（subtag×tier 组合闸）" do
+    ww_create_shadow_stocks!
+    payload = ww_payload(rows: WW_STOCKS + [WW_T1_SHADOW_ROW.merge(tier: "T3")])
+    snapshot, errors = ingest(payload)
+    assert_nil snapshot
+    assert_match "仅允许出现在 T1/T2_P1", errors.join
+  end
+
+  test "v0.8.1 shadow stats 键缺失 422（必填，无 null）" do
+    payload = ww_payload
+    payload["stats"].delete("shadow_in_t1_count")
+    snapshot, errors = ingest(payload)
+    assert_nil snapshot
+    assert_match "shadow_in_t1_count", errors.join
+  end
+
+  test "v0.8.2 shadow 对账不一致 422（stats 计数 vs 档内实际行数）" do
+    ww_create_shadow_stocks!
+    payload = ww_payload(rows: WW_STOCKS + [WW_T1_SHADOW_ROW, WW_T2P1_SHADOW_ROW])
+    payload["stats"]["shadow_in_t2_p1_count"] = 0
+    snapshot, errors = ingest(payload)
+    assert_nil snapshot
+    assert_match "shadow_in_t2_p1_count=0 与 T2_P1 档 shadow 实际行数 1 不一致", errors.join
+  end
+
+  test "v0.8.2 shadow 行 entry_month 格式非法 422" do
+    ww_create_shadow_stocks!
+    payload = ww_payload(rows: WW_STOCKS + [WW_T1_SHADOW_ROW.merge(entry_month: "2025/05")])
+    snapshot, errors = ingest(payload)
+    assert_nil snapshot
+    assert_match "shadow 行 entry_month", errors.join
+  end
+
+  test "v0.8.2 shadow 行 months_in_position 非 ≥1 整数 422（页面角标数据源）" do
+    ww_create_shadow_stocks!
+    payload = ww_payload(rows: WW_STOCKS + [WW_T2P1_SHADOW_ROW.merge(months_in_position: 0)])
+    snapshot, errors = ingest(payload)
+    assert_nil snapshot
+    assert_match "shadow 行 months_in_position", errors.join
+  end
+
   # ---- 契约 v0.8（美股市场化）：US 包校验分支 + (market, month) 双键幂等 ----
 
   test "v0.8 US 合法包落库：market 入头、code 归一小写、BRK.A 带点码逐位回读" do

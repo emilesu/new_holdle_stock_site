@@ -319,6 +319,26 @@ class WindowWatchControllerTest < ActionDispatch::IntegrationTest
     refute_includes seg, "泸州老窖"
   end
 
+  test "v0.8.1/v0.8.2：shadow 影子行置底分区+持仓中角标，不与普通票混排，释义入术语说明" do
+    ww_create_shadow_stocks!
+    WindowWatch::SnapshotIngest.call(payload: ww_payload(rows: WW_STOCKS + [WW_T1_SHADOW_ROW, WW_T2P1_SHADOW_ROW]), source_ip: "127.0.0.1")
+    ww_give_financials("SH600908", roes: [16, 17, 18])
+    ww_give_financials("SH600406", roes: [16, 17, 18])
+    sign_in users(:two)
+    get window_watch_path(view: "main")
+    body = response.body
+    t1seg = body[/<section id="ww-t1".*?<\/section>/m].to_s
+    assert_includes t1seg, "无锡银行"
+    assert_includes t1seg, "持仓中·第18月"
+    assert_includes t1seg, "持仓中影子 · 1 只"
+    assert_operator t1seg.index("招商银行"), :<, t1seg.index("无锡银行"), "影子行置底，不与普通票混排"
+    p1seg = body[/<section id="ww-t2p1".*?<\/section>/m].to_s
+    assert_includes p1seg, "国电南瑞"
+    assert_includes p1seg, "持仓中·第3月"
+    # 角标释义进页面既有术语说明折叠区（无逐票说明文字）
+    assert_includes body, "持仓中·第N月（影子）"
+  end
+
   test "v1.1 兼容降级：无逐股行时④区块仅全量计数提示" do
     payload = ww_payload
     payload["stats"]["in_position_count"] = 5

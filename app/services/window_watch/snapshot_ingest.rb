@@ -14,7 +14,10 @@ module WindowWatch
     US_CODE_FORMAT = /\A[A-Z][A-Z0-9.\-]{0,9}\z/
     REQUIRED_STOCK_FIELDS = %w[symbol code name tier exchange hist prev_hist dif dea ratio sa_run].freeze
     # 契约 v0.7：bj_count 键退役（北交所纳入所有档/桶，tiers 直接含 BJ 行）
-    REQUIRED_STATS_KEYS = %w[in_position_count].freeze
+    # 契约 v0.8.1/v0.8.2：shadow 影子计数两键必填（int≥0 无 null），对账恒等式=对应档 shadow 行数
+    REQUIRED_STATS_KEYS = %w[in_position_count shadow_in_t1_count shadow_in_t2_p1_count].freeze
+    # stats 键 → shadow 对账档位（键名即口径：T1 行中 subtag=in_position_shadow 的行数）
+    SHADOW_STATS_KEYS = { "shadow_in_t1_count" => "T1", "shadow_in_t2_p1_count" => "T2_P1" }.freeze
     # 契约 v0.4.0 §四：快照不得携带任何财务字段（财务指标权威源=Trae 财务库，页面侧 join）
     FORBIDDEN_ROW_FIELDS = %w[run3_asof run5_asof roe roe_band finance st].freeze
     FORBIDDEN_STATS_KEYS = %w[main_group_run3 main_group_run5 finance_count st_count].freeze
@@ -136,6 +139,17 @@ module WindowWatch
             @errors << "#{symbol} months_in_position 须为 ≥1 整数：#{mip.inspect}" unless mip.is_a?(Integer) && mip >= 1
           else
             @errors << "#{symbol} subtag 非法：#{row['subtag']}" if row["subtag"].present? && !SUBTAGS.include?(row["subtag"])
+            # 契约 v0.8.1/v0.8.2：shadow 影子行仅允许 T1/T2_P1；随行 entry_month/months_in_position
+            # 同④口径校验（页面「持仓中·第N月」角标的数据源，防渲染出垃圾值）
+            if row["subtag"] == WindowWatchSnapshotStock::IN_POSITION_SHADOW
+              unless WindowWatchSnapshotStock::SHADOW_TIERS.include?(tier)
+                @errors << "#{symbol} subtag=in_position_shadow 仅允许出现在 T1/T2_P1（当前档 #{tier}）"
+              end
+              em = row["entry_month"].to_s
+              @errors << "#{symbol} shadow 行 entry_month 缺失或格式非 YYYY-MM：#{em}" unless em.match?(MONTH_FORMAT)
+              mip = row["months_in_position"]
+              @errors << "#{symbol} shadow 行 months_in_position 须为 ≥1 整数：#{mip.inspect}" unless mip.is_a?(Integer) && mip >= 1
+            end
           end
           rows << row
         end
@@ -172,6 +186,12 @@ module WindowWatch
         v = stats["in_position_count"]
         actual = rows.count { |r| r["_tier"] == IN_POSITION }
         @errors << "stats.in_position_count=#{v} 与 tiers.#{IN_POSITION} 实际条数 #{actual} 不一致" if v.is_a?(Integer) && v != actual
+      end
+      # 契约 v0.8.1/v0.8.2 对账：shadow 计数必须等于对应档 subtag=in_position_shadow 实际行数
+      SHADOW_STATS_KEYS.each do |key, tier|
+        v = stats[key]
+        actual = rows.count { |r| r["_tier"] == tier && r["subtag"] == WindowWatchSnapshotStock::IN_POSITION_SHADOW }
+        @errors << "stats.#{key}=#{v} 与 #{tier} 档 shadow 实际行数 #{actual} 不一致" if v.is_a?(Integer) && v != actual
       end
       carried = FORBIDDEN_STATS_KEYS.select { |k| stats.key?(k) }
       @errors << "stats 不得携带财务统计键：#{carried.join('/')}（v0.4.0 起财务指标移出快照）" if carried.any?

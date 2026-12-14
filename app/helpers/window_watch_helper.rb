@@ -64,6 +64,12 @@ module WindowWatchHelper
     rows.size > TOP_DISPLAY ? "#{rows.size} 只 · 显示前 #{TOP_DISPLAY}" : "#{rows.size} 只"
   end
 
+  # 契约 v0.8.1/v0.8.2：shadow 影子行（④持仓票暂驻本档）与普通票分区呈现——普通行在前，
+  # 影子行置底灰化（灰化样式在分区容器+行组件内，按 subtag 判定）
+  def ww_split_shadow(rows)
+    rows.partition { |r| r.subtag != WindowWatchSnapshotStock::IN_POSITION_SHADOW }
+  end
+
   # 判定月应为「最后一个已收完月」= 上一自然月（K4），用于 R4 最新月缺失提示
   def ww_expected_month
     (Date.current << 1).strftime("%Y-%m")

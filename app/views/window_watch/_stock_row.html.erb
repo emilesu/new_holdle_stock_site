@@ -4,7 +4,9 @@
     join 未覆盖的行照常展示技术判定，仅不显示财务标注（兜底常态，非异常）；移动端两列=三行堆叠 %>
 <% ov = @overlay[row.code.to_s.upcase] %>
 <% stk = ov && ov[:stock] # Stock 对象随 overlay 一次加载（评审修复2） %>
-<div class="relative px-5 py-3 grid <%= WindowWatchHelper::WW_CARD_GRID %> gap-x-4 gap-y-1.5 items-center hover:bg-bg-soft cursor-pointer"
+<%# 契约 v0.8.1/v0.8.2：shadow 影子行整行灰化（置底分区由各档区块负责，无逐票说明文字） %>
+<% shadow_row = row.subtag == WindowWatchSnapshotStock::IN_POSITION_SHADOW %>
+<div class="relative px-5 py-3 grid <%= WindowWatchHelper::WW_CARD_GRID %> gap-x-4 gap-y-1.5 items-center hover:bg-bg-soft cursor-pointer<%=" opacity-60" if shadow_row %>"
      data-stock-url="<%= stk ? stock_path(stk) : stock_path(row.code.upcase) %>">
   <%# ① 身份（名称/代码 + 板块 · 行业 + 已收藏星标）：星标=纯展示标记（老板 2026-11-25 更正，对齐金字塔页），
       已收藏才显示实心星（市场主题色），未收藏不显示任何控件；收藏交互在个股详情页 %>
@@ -85,6 +87,9 @@
       <span data-no-open="1"><%= ww_badge "续命候选", "前一窗口于 1-2 个月内关闭，本次若回升将按方法论视为原窗口延续的新开窗事件" %></span>
     <% elsif row.subtag == "sticky_micro" %>
       <span data-no-open="1"><%= ww_badge "已贴轴微柱", "本月柱值贴近 0 轴，柱值方向的可信度低" %></span>
+    <% elsif shadow_row %>
+      <%# 契约 v0.8.1/v0.8.2：影子行角标=「持仓中·第N月」（数据源 months_in_position，随行保留）；释义在术语说明折叠区 %>
+      <span data-no-open="1"><%= ww_badge "持仓中·第#{row.months_in_position}月", "已按方法论入场、尚未出场的持仓票，本档形态仍成立时在此保留影子观察行；月份为已持仓月数（详见术语说明）" %></span>
     <% end %>
   </div>
 </div>
