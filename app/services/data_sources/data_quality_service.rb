@@ -23,7 +23,8 @@ module DataSources
     CHECK_WINDOW_YEARS = 4
 
     # 月K扫描的问题类型（用于复检通过后自动关闭不再复现的记录）
-    MONTHLY_ISSUE_TYPES = %w[month_gap hfq_factor_decrease ratio_deviation].freeze
+    # adj_series_rebase：源端重置序列改记 info 级台账，替代因子下降/常数比值两类判定
+    MONTHLY_ISSUE_TYPES = %w[month_gap hfq_factor_decrease ratio_deviation adj_series_rebase].freeze
     # 财务扫描的问题类型（value_overflow 由 BaseFetcher 实时上报，不在扫描判定范围）
     FINANCIAL_ISSUE_TYPES = %w[partial_period empty_financials future_report_date].freeze
 
@@ -69,8 +70,14 @@ module DataSources
         bars = stock.stock_monthly_bars.chronological.pluck(:trade_date, :hfq_factor, :hfq_close, :qfq_close)
         if bars.size >= 2
           found << "month_gap" if record_month_gap(stock, bars)
-          found << "hfq_factor_decrease" if record_factor_decrease(stock, bars)
-          found << "ratio_deviation" if record_ratio_deviation(stock, bars)
+          rebase = source_rebase_detail(bars)
+          if rebase
+            # 源端重置序列的两段坐标不可比，因子下降/常数比值判定整体跳过
+            found << "adj_series_rebase" if record_source_rebase(stock, rebase)
+          else
+            found << "hfq_factor_decrease" if record_factor_decrease(stock, bars)
+            found << "ratio_deviation" if record_ratio_deviation(stock, bars)
+          end
         end
         auto_resolve_stale(stock, "monthly_bar", found, MONTHLY_ISSUE_TYPES)
         found.size
@@ -104,6 +111,26 @@ module DataSources
         end
       end
 
+      # 源端复权序列重置签名：后复权因子从明显 >1 的值跳回 ≈1.0。
+      # Yahoo 对改代码/SPAC 合并等标的会缩短历史并重置 adjclose 基准，全量重抓也无法对齐
+      # （保守清理只删源首月前一行，旧时代行保留，与新序列拼出两套坐标）。
+      # 重置后因子/比值判定的「同一坐标系」前提失效，检出即整体跳过，改记 info 级台账。
+      # 首行归一值 1.0 只应出现在首行，非首行的 ≈1.0 必为重置产物（真实除权不会把因子打回 1）
+      def source_rebase_detail(bars)
+        bars.each_cons(2) do |(_, prev_factor, *_), (date, factor, *)|
+          next if prev_factor.nil? || factor.nil?
+          next unless prev_factor.to_d >= 1.01 && (factor.to_d - 1).abs <= 1e-4
+
+          return { reset_date: date.to_s, prev_factor: prev_factor.to_s, factor: factor.to_s }
+        end
+        nil
+      end
+
+      def record_source_rebase(stock, detail)
+        DataQualityIssue.record!(stock, "monthly_bar", "adj_series_rebase", severity: "info", detail: detail)
+        true
+      end
+
       # 复检通过：自动关闭该股票此数据类型下不再复现的未处理记录，
       # 使判定规则收紧后存量误报在下次扫描自然消化，台账不跨周期累积过时问题
       def auto_resolve_stale(stock, data_type, found_types, all_types)
@@ -117,6 +144,9 @@ module DataSources
       # 相邻两个月K行之间月份差 > 1。历史缺月多为整月停牌（重抓补不齐、无法离线判别），
       # 只报缺月结束于近 MONTH_GAP_RECENT_MONTHS 个月内的，detail 记区间供人工复核
       def record_month_gap(stock, bars)
+        # 美股 SPAC 权利/单位（5 字母 R 结尾）交易稀疏，缺月是常态而非质量问题
+        return false if stock.market == "US" && stock.symbol.match?(/\A[A-Z]{4,5}R\z/)
+
         recent_start = (Date.current - MONTH_GAP_RECENT_MONTHS.months).beginning_of_month
         bars.each_cons(2) do |(prev_date, *), (date, *)|
           gap = (date.year * 12 + date.month) - (prev_date.year * 12 + prev_date.month)
@@ -201,6 +231,9 @@ module DataSources
       def record_partial_period(stock, report_dates)
         present = child_report_dates(stock)
         covered = present.reject { |_name, dates| dates.empty? }
+        # 东财美股不提供指标子表的历史覆盖（科目由 unlevered_roe:backfill_us 单独补抓），
+        # 美股期次完整性只按三张报表判定
+        covered.delete("financial_indicator") if stock.market == "US"
         return false if covered.size < 2
 
         coverage_start = covered.values.map(&:min).max

@@ -12,10 +12,13 @@ class DataQualityIssue < ApplicationRecord
     "month_gap" => "月K缺月",
     "hfq_factor_decrease" => "后复权因子下降",
     "ratio_deviation" => "前后复权常数关系偏离",
+    "adj_series_rebase" => "复权序列源端重置",
     "partial_period" => "财务期次不完整",
     "empty_financials" => "财务关键字段为空",
     "future_report_date" => "财报日期在未来",
-    "value_overflow" => "数值溢出被置空"
+    "value_overflow" => "数值溢出被置空",
+    "unlevered_roe_outlier" => "无杠杆ROE数值异常",
+    "unlevered_roe_above_roe" => "无杠杆ROE高于参考ROE"
   }.freeze
 
   scope :open, -> { where(resolved_at: nil) }

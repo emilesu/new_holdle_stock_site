@@ -19,6 +19,10 @@ module DataSources
     # 复核报警阈值：显著高于期末口径 TTM ROE 参考值，或绝对值超出常识区间
     ALARM_ABOVE_ROE_PP = 10.0
     ALARM_ABS_LIMIT = 100.0
+    # 美股小市值股净资产基数极小，|无杠杆ROE|>100 属常态（已由 FLAG_EXTREME 隐藏展示），
+    # 报警只用于抓计算 bug：阈值放宽到 300（2026-12-20 实测存量报警落在 120~200 区间，
+    # -931104% 这类垃圾值仍能触发）
+    US_ALARM_ABS_LIMIT = 300.0
 
     # REIT 有息负债/总负债低于该比例时，判定为数据源未拆分债务。
     # 生产库债务率双峰：116 只 <20%、5 只 20-40%、2 只 40-50%，62 只 ≥50%；
@@ -357,7 +361,8 @@ module DataSources
         value = result[:value]
         return if value.nil?
 
-        if value.abs > ALARM_ABS_LIMIT
+        abs_limit = stock.market == "US" ? US_ALARM_ABS_LIMIT : ALARM_ABS_LIMIT
+        if value.abs > abs_limit
           Rails.logger.warn "[UnleveredRoeService] #{stock.symbol} #{indicator.report_date} 无杠杆ROE绝对值异常: #{value}"
           DataQualityIssue.record!(stock, "financial", "unlevered_roe_outlier", severity: "warning",
                                    detail: { report_date: indicator.report_date.to_s, value: value.to_s })

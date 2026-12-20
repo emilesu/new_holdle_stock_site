@@ -111,6 +111,70 @@ module DataSources
       assert_equal 0, DataQualityService.check_monthly_bars(@stock)
     end
 
+    test "源端重置序列报 info 级重置，不再报因子下降与比值偏离" do
+      # Yahoo 改代码/SPAC 合并后缩短历史：库内旧时代行因子 1.5，新时代行从 1.0 重新起算，
+      # 且两段坐标不可比（比值先 1.0 后 1.5 再回 1.0，若不做重置豁免必报 ratio_deviation）
+      create_bar("2024-01-31", hfq_factor: 1.5, qfq_close: 10, hfq_close: 15)
+      create_bar("2024-02-29", hfq_factor: 1.0, qfq_close: 10, hfq_close: 10)
+
+      DataQualityService.check_monthly_bars(@stock)
+      assert issue?("adj_series_rebase")
+      refute issue?("hfq_factor_decrease")
+      refute issue?("ratio_deviation")
+      issue = DataQualityIssue.open.find_by(issue_type: "adj_series_rebase")
+      assert_equal "info", issue.severity
+      assert_equal "2024-02-29", issue.detail["reset_date"]
+    end
+
+    test "重置序列旧台账在复检后自动关闭" do
+      stale = DataQualityIssue.record!(@stock, "monthly_bar", "hfq_factor_decrease")
+      create_bar("2024-01-31", hfq_factor: 1.5, qfq_close: 10, hfq_close: 15)
+      create_bar("2024-02-29", hfq_factor: 1.0, qfq_close: 10, hfq_close: 10)
+
+      DataQualityService.check_monthly_bars(@stock)
+      assert stale.reload.resolved_at.present?
+    end
+
+    test "美股 SPAC 权利（R 结尾）缺月不报缺月" do
+      stock = Stock.create!(symbol: "ZZTESR", market: "US", name: "数据质量测试SPAC权利")
+
+      StockMonthlyBar.create!(stock: stock, market: "US",
+                              trade_date: (Date.current - 5.months).end_of_month,
+                              qfq_close: 10, hfq_close: 10)
+      StockMonthlyBar.create!(stock: stock, market: "US",
+                              trade_date: (Date.current - 2.months).end_of_month,
+                              qfq_close: 10, hfq_close: 10)
+
+      assert_equal 0, DataQualityService.check_monthly_bars(stock)
+      refute DataQualityIssue.open.exists?(stock_id: stock.id, issue_type: "month_gap")
+    ensure
+      stock&.stock_monthly_bars&.delete_all
+      stock&.delete
+    end
+
+    test "美股期次完整性不要求指标子表" do
+      # 东财美股不提供指标子表历史覆盖：即使指标表在其他期次有数据，
+      # 某期次缺指标也不报（A股同场景仍会报，见上方 CN 用例）
+      # 用隔离新建的股票，避免真实样本股自带期次缺口干扰判定
+      stock = Stock.create!(symbol: "ZZDQUS", market: "US", name: "数据质量测试美股")
+
+      create_period_for(stock, Date.current - 3.years, %w[income balance cash indicator])
+      # 只缺指标子表：美股不要求 indicator，不应报
+      create_period_for(stock, Date.current - 1.year, %w[income balance cash])
+
+      DataQualityService.check_financials(stock)
+      refute DataQualityIssue.open.exists?(stock_id: stock.id, issue_type: "partial_period")
+    ensure
+      # 先删子表与报告再删股票：Stock 对 financial_reports 为 dependent: :nullify，
+      # 直接删股票会把报告置成 null stock_id 违反非空约束
+      PERIOD_TABLES.values.each do |model|
+        model.where(stock_id: stock&.id).delete_all
+      end
+      FinancialReport.where(stock_id: stock&.id).delete_all
+      DataQualityIssue.where(stock_id: stock&.id).delete_all
+      stock&.delete
+    end
+
     # ── 财务 ──
 
     test "同一报告期只入库部分子表时报期次不完整" do
@@ -259,11 +323,15 @@ module DataSources
     }.freeze
 
     def create_period(date, tables)
-      report = FinancialReport.create!(stock: @stock, report_date: date,
-                                       market: @stock.market, report_type: "annual")
+      create_period_for(@stock, date, tables)
+    end
+
+    def create_period_for(stock, date, tables)
+      report = FinancialReport.create!(stock: stock, report_date: date,
+                                       market: stock.market, report_type: "annual")
       tables.each do |name|
-        PERIOD_TABLES[name].create!(financial_report: report, stock: @stock,
-                                     market: @stock.market, report_date: date)
+        PERIOD_TABLES[name].create!(financial_report: report, stock: stock,
+                                    market: stock.market, report_date: date)
       end
     end
 
