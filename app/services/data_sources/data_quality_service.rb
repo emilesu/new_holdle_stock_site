@@ -144,7 +144,9 @@ module DataSources
       # 相邻两个月K行之间月份差 > 1。历史缺月多为整月停牌（重抓补不齐、无法离线判别），
       # 只报缺月结束于近 MONTH_GAP_RECENT_MONTHS 个月内的，detail 记区间供人工复核
       def record_month_gap(stock, bars)
-        # 美股 SPAC 权利/单位（5 字母 R 结尾）交易稀疏，缺月是常态而非质量问题
+        # 美股 SPAC 权利/单位（4-5 字母 R 结尾，如 THEOR/GENVR）交易稀疏，缺月是常态而非质量问题。
+        # 误伤面已实证评估（2026-12-20 生产库）：命中 115 只，抽样均为 SPAC 权利代码；
+        # 若未来出现真实公司股误伤漏报缺月，改为显式豁免名单或叠加成交量特征校验
         return false if stock.market == "US" && stock.symbol.match?(/\A[A-Z]{4,5}R\z/)
 
         recent_start = (Date.current - MONTH_GAP_RECENT_MONTHS.months).beginning_of_month
@@ -232,7 +234,9 @@ module DataSources
         present = child_report_dates(stock)
         covered = present.reject { |_name, dates| dates.empty? }
         # 东财美股不提供指标子表的历史覆盖（科目由 unlevered_roe:backfill_us 单独补抓），
-        # 美股期次完整性只按三张报表判定
+        # 美股期次完整性只按三张报表判定。
+        # 港股不豁免（2026-12-20 生产验证）：2,700 只有报表港股的指标子表覆盖率 100%，
+        # 港股 partial_period 是真实缺口（32 条缺资产负债表等），不是数据源边界
         covered.delete("financial_indicator") if stock.market == "US"
         return false if covered.size < 2
 
