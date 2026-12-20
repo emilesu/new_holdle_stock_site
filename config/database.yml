@@ -88,3 +88,5 @@ production:
   database: stock_website_production
   username: stock_website
   password: <%= ENV["STOCK_WEBSITE_DATABASE_PASSWORD"] %>
+  host: <%= ENV.fetch("DB_HOST", "localhost") %>
+  port: <%= ENV.fetch("DB_PORT") { 5432 } %>
