@@ -80,6 +80,19 @@ module DataSources
       assert issue?("ratio_deviation")
     end
 
+    test "低价股可容忍的最大偏差不会掩盖其他月份的真实偏离" do
+      create_bar("2024-01-31", qfq_close: 50, hfq_close: 100)
+      # 偏差 5%，但低价导致的舍入容差约 14.8%，不应报该行。
+      create_bar("2024-02-29", qfq_close: 0.10, hfq_close: 0.21)
+      # 偏差 2%，远超该行约 0.06% 的容差，应报该行。
+      create_bar("2024-03-31", qfq_close: 50, hfq_close: 102)
+
+      assert_equal 1, DataQualityService.check_monthly_bars(@stock)
+      issue = DataQualityIssue.open.of_type("monthly_bar").find_by!(issue_type: "ratio_deviation")
+      assert_equal "2024-03-31", issue.detail["sample_date"]
+      assert_in_delta 0.02, issue.detail["max_deviation"], 1e-8
+    end
+
     test "低价股复权比值舍入噪声不报偏离" do
       # 前复权 2 元档：半分钱舍入即可造成 ~0.25% 比值偏差，属噪声而非口径异常
       create_bar("2024-01-31", qfq_close: 2.00, hfq_close: 4.00)

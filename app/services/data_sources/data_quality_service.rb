@@ -206,10 +206,16 @@ module DataSources
         return false if ratios.size < 2
 
         expected, expected_noise = ratios.first[1], ratios.first[2]
-        date, ratio, noise = ratios.max_by { |(_d, r, _n)| ((r - expected) / expected).abs }
-        deviation = ((ratio - expected) / expected).abs
-        tolerance = [ SinaMonthlyBarService::RATIO_TOLERANCE, noise + expected_noise ].max
-        return false if deviation <= tolerance
+        # 各月价格不同，舍入容差也不同。先筛选超出各自容差的月份，再选最大实际偏差，
+        # 避免低价月较大但可容忍的偏差掩盖其他月份的真实异常。
+        violation = ratios.filter_map do |date, ratio, noise|
+          deviation = ((ratio - expected) / expected).abs
+          tolerance = [ SinaMonthlyBarService::RATIO_TOLERANCE, noise + expected_noise ].max
+          [ date, ratio, deviation, tolerance ] if deviation > tolerance
+        end.max_by { |(_date, _ratio, deviation, _tolerance)| deviation }
+        return false unless violation
+
+        date, ratio, deviation, tolerance = violation
 
         DataQualityIssue.record!(
           stock, "monthly_bar", "ratio_deviation",
