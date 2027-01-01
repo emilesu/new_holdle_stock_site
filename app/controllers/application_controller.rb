@@ -3,15 +3,12 @@ class ApplicationController < ActionController::Base
     include Pundit::Authorization
     rescue_from Pundit::NotAuthorizedError, with: :user_not_authorized
 
-    before_action :redirect_to_onboarding_if_needed
     before_action :set_private_cache_headers
+    before_action :redirect_to_onboarding_if_needed
 
-    # 鉴权/个性化页面：禁止 CDN 公共缓存（2026-09-05 事故根因：Nginx 强制 public max-age=600
-    # 导致会员小节 URL 的 302 重定向响应被 CDN 缓存，会员点击被弹走；反向也会泄露会员内容）。
-    # 需与 Nginx 对这些路径透传源站 Cache-Control 配合，否则该头会被 proxy_hide_header 剥除。
-    PRIVATE_CACHE_CONTROLLERS = %w[lessons courses orders pyramids stocks messages onboardings profiles screeners].freeze
-    PRIVATE_CACHE_ACTIONS = { "pages" => %w[join plans] }.freeze
-
+    # 全站动态 HTML 共享同一套含账号状态、未读消息、CSRF 的布局。
+    # 默认禁止共享缓存；避免新增会员页面遗漏白名单、串账号及错误 302 回放。
+    # Nginx 同步透传 Set-Cookie，并禁止缓存动态响应；带指纹静态资源继续缓存。
     # 生产环境 Nginx 处理 SSL 终结，内部 Puma 始终使用 HTTP
     # HSTS（Strict-Transport-Security）统一由 CDN 层配置，Rails 不输出该头
 
@@ -76,16 +73,9 @@ class ApplicationController < ActionController::Base
         session[:skip_onboarding_once] = true
     end
 
-    # 鉴权/个性化页面输出 private, no-store：CDN 收到后不缓存，避免会员内容/302 响应被公共缓存。
-    # 注意：Nginx 必须透传该头（不能 proxy_hide_header Cache-Control 覆盖成 public），否则不生效。
+    # 所有应用动态响应（含登录态、公网页、会员内容及重定向）默认禁止共享缓存。
     def set_private_cache_headers
-        return unless private_cache_request?
         response.headers["Cache-Control"] = "private, no-store"
-    end
-
-    def private_cache_request?
-        return true if controller_name.in?(PRIVATE_CACHE_CONTROLLERS)
-        (PRIVATE_CACHE_ACTIONS[controller_name] || []).include?(action_name)
     end
 
     # 注册引导兜底：新注册用户（onboarded_at 为空）除引导页外，一律先进引导页

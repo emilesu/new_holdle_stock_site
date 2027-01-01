@@ -24,6 +24,7 @@ class WindowWatchControllerTest < ActionDispatch::IntegrationTest
     get window_watch_path
     assert_response :success
     assert_includes response.body, "个股名单为会员内容"
+    assert_equal "private, no-store", response.headers["Cache-Control"]
   end
 
   test "正式发布：会员见完整视图，普通用户仍为 teaser" do
@@ -33,6 +34,7 @@ class WindowWatchControllerTest < ActionDispatch::IntegrationTest
     sign_in member
     get window_watch_path
     assert_includes response.body, "中国核电"
+    assert_equal "private, no-store", response.headers["Cache-Control"]
 
     sign_in users(:one)
     get window_watch_path

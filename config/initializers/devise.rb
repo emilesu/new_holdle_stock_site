@@ -186,7 +186,7 @@ Devise.setup do |config|
 
   # Options to be passed to the created cookie. For instance, you can set
   # secure: true in order to force SSL only cookies.
-  # config.rememberable_options = {}
+  config.rememberable_options = { secure: true } if Rails.env.production?
 
   # ==> Configuration for :validatable
   # PR-8：密码最短长度 6→8（仅影响新设/改密，存量密码不受影响）

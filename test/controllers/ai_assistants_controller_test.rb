@@ -22,4 +22,19 @@ class AiAssistantsControllerTest < ActionDispatch::IntegrationTest
     assert_match "常见问题", response.body                              # S4 FAQ
     assert_match "风险声明", response.body                              # S5 风险+反馈
   end
+  test "现行AI教程不把质量指标当硬门槛，也不承诺其他市场完整实验" do
+    prior = ENV["HOLDLE_HISTORY_REPLAY_ENABLED"]
+    ENV["HOLDLE_HISTORY_REPLAY_ENABLED"] = "1"
+    get ai_assistant_path
+    assert_response :success
+    assert_includes response.body, "综合考察企业质量"
+    refute_includes response.body, "ROE≥20%、毛利率≥20%"
+    refute_includes response.body, "复盘 英伟达 近十年"
+    assert_includes response.body, "2026年11月30日"
+    assert_includes response.body, "完整实验目前仅支持 A 股单股"
+    assert_includes response.body, "不是实际账户或组合收益"
+  ensure
+    ENV["HOLDLE_HISTORY_REPLAY_ENABLED"] = prior
+  end
+
 end

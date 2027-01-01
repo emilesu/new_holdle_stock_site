@@ -50,6 +50,11 @@ Rails.application.configure do
 
   # 由 Nginx 处理 HTTPS 强制跳转，不依赖 Rails 的 force_ssl
   config.force_ssl = false
+  # force_ssl 未启用，因此会话 Cookie 必须明确标记 Secure。
+  # 保持现有 cookie 名、SameSite=Lax 与加密密钥兼容，避免影响已登录会话。
+  config.session_store :cookie_store, key: "_stock_website_session",
+    secure: true, httponly: true, same_site: :lax
+
 
   # Log to STDOUT by default
   config.logger = ActiveSupport::Logger.new(STDOUT)
