@@ -12,6 +12,26 @@ class HomeControllerTest < ActionDispatch::IntegrationTest
     assert_match "长潜", @response.body
   end
 
+  test "Tianfu historical case uses verified replay prices and net simulated return" do
+    get root_url
+    assert_response :success
+
+    assert_select "a.hl-card[href=?]", stock_path("SZ300394"), count: 1 do
+      assert_select "h3", text: /天孚通信/
+      assert_select "p", text: /模拟入场：\s*2025-08-13/
+      assert_select "p", text: /模拟入场价：\s*79\.96 ￥\(前复权\)/
+      assert_select "p", text: /模拟出场：\s*2026-07-21/
+      assert_select "p", text: /模拟出场价：\s*197\.28 ￥\(前复权\)/
+      assert_select "p", text: /模拟净收益：\s*\+146\.49 %/
+      assert_select "p", text: /历史交易实验第三笔（截至2026年11月30日）/
+      assert_select "p", text: /单股历史模拟，非实盘或组合收益，历史结果不代表未来/
+      assert_select "p", text: /79\.11|216\.86|174\.1 %/, count: 0
+    end
+
+    # Other cards are unaffected.
+    assert_select "a.hl-card[href=?]", stock_path("SZ300015"), count: 1
+  end
+
   test "index hero links point to ai-assistant and courses" do
     get root_url
     assert_select "a[href='/ai-assistant']", text: "了解 AI 助手"
