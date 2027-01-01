@@ -114,9 +114,10 @@ module WindowWatchSnapshotHelper
   end
 
   # v0.8：美股财务喂数——财年截止日刻意取 10-31（非 12-31），验证 US 预设「最近 N 份年报」口径
+  # US 不走 fiscal_years（那是 CN 年报锚点口径，会受夹具 CN 数据影响），独立用日历去年起算
   def ww_give_us_financials(symbol, roes:, ocfs: nil)
     stock = Stock.find_by!(symbol: symbol, market: "US")
-    years = WindowWatch::FinancialPreset.fiscal_years(count: roes.size)
+    years = (0...roes.size).map { |i| Date.current.year - 1 - i }
     years.each_with_index do |y, i|
       fr = FinancialReport.create!(stock: stock, report_date: Date.new(y, 10, 31),
                                    report_type: "US_ANNUAL", market: "US",

@@ -33,10 +33,12 @@ module WindowWatch
         MODES.include?(v) ? v : DEFAULT_MODE
       end
 
-      # 近 count 个完整财年（去年年报起算；未披露年报的年份自然无行、不命中）
-      def fiscal_years(now = Date.current, count: DEFAULT_YEARS)
-        last = now.year - 1
-        (0...count).map { |i| last - i }
+      # 近 count 个完整财年（最新披露年报起算；未披露年报的年份自然无行、不命中）
+      # 跨年边界修复（2027-01-01）：锚点不再取 now.year - 1（日历年），而取库内最新已有年报 ROE 的
+      # 财年——新财年年报披露季（1-4月）窗口不滚入零披露年，防止「要求每年均有年报」把命中集打空
+      # （当日 2026-12-31 年报零披露、窗口滚到 2026 后命中 0、A股预设视图全空的事故）
+      def fiscal_years(count: DEFAULT_YEARS)
+        (0...count).map { |i| disclosed_anchor_year - i }
       end
 
       # 命中集与筛选主值：{ 站内 symbol（如 "SH601985"）=> 主值 Float }
@@ -147,6 +149,17 @@ module WindowWatch
               "AND stock_id IN (:ids) ORDER BY stock_id, report_date DESC"
         FinancialIndicator.find_by_sql([sql, { ids: stock_ids, market: market }])
                         .each_with_object({}) { |r, h| h[r.stock_id] = r.roe_avg }
+      end
+
+      private
+
+      # 锚点年份 = 库内最新已有年报 ROE 的财年（早于当前年）；财务库为空时回落当前年 - 1（原日历口径兜底）
+      def disclosed_anchor_year
+        latest = FinancialIndicator.where(market: "CN", period_type: "annual")
+                                   .where.not(roe_avg: nil)
+                                   .where("report_date < ?", Date.current)
+                                   .maximum(:report_date)
+        latest ? latest.year : Date.current.year - 1
       end
     end
   end
