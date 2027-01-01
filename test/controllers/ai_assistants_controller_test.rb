@@ -37,4 +37,16 @@ class AiAssistantsControllerTest < ActionDispatch::IntegrationTest
     ENV["HOLDLE_HISTORY_REPLAY_ENABLED"] = prior
   end
 
+  test "历史实验关闭时普通复盘不引用未展示的实验" do
+    prior = ENV["HOLDLE_HISTORY_REPLAY_ENABLED"]
+    ENV["HOLDLE_HISTORY_REPLAY_ENABLED"] = "0"
+    get ai_assistant_path
+    assert_response :success
+    assert_includes response.body, "普通复盘侧重理解操作依据"
+    refute_includes response.body, "新功能 · 历史交易实验（A 股单股）"
+    refute_includes response.body, "下方可复现"
+  ensure
+    ENV["HOLDLE_HISTORY_REPLAY_ENABLED"] = prior
+  end
+
 end
