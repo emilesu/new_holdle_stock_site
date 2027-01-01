@@ -6,7 +6,7 @@ module ApiKeysHelper
       return "你的 Key 尚未生成明文，请点击上方「重新生成」获取完整 Key 后再复制此提示词。"
     end
 
-    <<~TEXT
+    prompt = <<~TEXT
       请帮我安装 HOLDLE AI 投研助手：
 
       1. 配置 MCP 服务（名称 holdle-ai）：
@@ -29,5 +29,20 @@ module ApiKeysHelper
       - 同一次提问内多次调用 holdle_ask 时，请传同一个 round_id（UUID，新提问换新值），
         这样「先检索→跑数据脚本→再补充检索」的完整分析全程只扣 1 次。
     TEXT
+    if ENV["HOLDLE_HISTORY_REPLAY_ENABLED"] == "1"
+      prompt += <<~REPLAY
+
+        【历史交易实验可选组件：与现有 HOLDLE-AI 共用同一个 Key 和使用额度】
+        - 更新官方数据助手至 v1.3.0 或以上，确保同目录有 holdle_data.py、datasource.py、judge.py、history_replay.py。
+          从官方仓库 https://github.com/emilesu/holdle-data-skill 或其官方 jsDelivr 镜像获取，不使用第三方代理。
+        - 安装缺失的原有依赖及可选 requirements-replay.txt（baostock、httpx、mcp），仅做安装检查，不试跑付费功能。
+        - 使用宿主支持的安全本地方式将现有专属 Key 配为 HOLDLE_API_KEY，严禁输出、硬编码到脚本、放入命令行或共享/Git 文件。若无法安全注入，请引导用户使用自己的本地凭据输入，不要读取其他应用凭据。
+        - 当用户明确要求完整历史模拟时，使用 history_replay.py <股票代码> --question "<本轮完整问题>" --out <新的结果文件>；
+          默认历史数据截止最近已完整收月，亦可使用用户明确指定的历史截止日。由程序依规则自动生成交易，不指定买卖时点。
+        - 本次模拟直接通过已配置的官方 MCP 调用完成，是一个独立问答回合。不要在它前面或后面额外调用 get_rules/ask 消费次数，只讲解真实返回结果，注明历史模拟及风险。普通问答仍遵守上面的路由。
+        - 任何失败都不得编造结果或自动反复提交；若回执不明，保存同一回合ID与数据快照，先查看剩余次数。
+      REPLAY
+    end
+    prompt
   end
 end

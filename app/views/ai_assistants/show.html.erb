@@ -180,6 +180,13 @@
             <p class="text-hl-14 text-muted font-mono">「帮我复盘 英伟达 近十年，假如你是投资者，会怎么决策，获得多少收益？」</p>
           </div>
           <p class="text-hl-14 text-muted-3 leading-relaxed">好处：回顾历史操作，看方法执行过程和结果；复盘长链分析全程一次弄清楚。</p>
+          <% if ENV["HOLDLE_HISTORY_REPLAY_ENABLED"] == "1" %>
+            <p class="text-hl-14 font-semibold text-ink mt-4 mb-2">新功能 · 历史交易实验（A 股单股）</p>
+            <div class="bg-bg-soft border border-line rounded px-4 py-3 mb-2">
+              <p class="text-hl-14 text-muted font-mono">「用 HOLDLE 的策略，模拟天孚通信自上市以来的交易。」</p>
+            </div>
+            <p class="text-hl-14 text-muted-3 leading-relaxed">更新个人中心安装提示词即可使用。程序按时间顺序执行规则，AI 解释交易记录与历史模拟收益。一次完整成功模拟使用原有 1 次 AI 体验额度，会员长期使用；不是实际账户或组合收益。</p>
+          <% end %>
         </div>
       </div>
 
@@ -272,7 +279,7 @@
         <div class="hl-faq-content">
           <ul>
             <li class="py-0.5 text-muted relative pl-3.5 list-dot">问「当前 / 近期 / 是否状态A」→ 用<strong class="text-ink">前复权</strong>（与你的行情软件显示一致）。</li>
-            <li class="py-0.5 text-muted relative pl-3.5 list-dot">问「过去 / 复盘 / 回测」→ 用<strong class="text-ink">后复权</strong>（历史口径固定不变）。</li>
+            <li class="py-0.5 text-muted relative pl-3.5 list-dot">问「过去 / 复盘 / 回测」→ 同样使用<strong class="text-ink">前复权</strong>（与现行 HOLDLE 规则及数据助手一致）。</li>
             <li class="py-0.5 text-muted relative pl-3.5 list-dot">AI 回答涉及价格都会注明用的是哪种口径——数字对不上，先看是不是口径不同；拿不准时默认前复权。</li>
           </ul>
         </div>

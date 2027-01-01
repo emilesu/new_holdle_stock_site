@@ -706,4 +706,55 @@ class Api::V1::McpControllerTest < ActionDispatch::IntegrationTest
   ensure
     travel_back
   end
+  test "历史模拟最后一次额度同内容重试不重复扣，新回合拒绝" do
+    plain = build_api_key(quota: 1, plan_code: "welcome")
+    round = SecureRandom.uuid
+    r1 = SecureRandom.uuid
+    post api_v1_mcp_precheck_path, params: { api_key: plain, request_id: r1, round_id: round, tool_name: "holdle_history_replay" }, headers: @auth
+    assert_response 200
+    post api_v1_mcp_confirm_path, params: { api_key: plain, request_id: r1 }, headers: @auth
+    assert_response 200
+    assert_equal 0, response.parsed_body["remaining"]
+    r2 = SecureRandom.uuid
+    post api_v1_mcp_precheck_path, params: { api_key: plain, request_id: r2, round_id: round, tool_name: "holdle_history_replay" }, headers: @auth
+    assert_response 200
+    post api_v1_mcp_confirm_path, params: { api_key: plain, request_id: r2 }, headers: @auth
+    assert_response 200
+    assert_equal 0, response.parsed_body["consumed"]
+    assert_equal true, response.parsed_body["merged"]
+    post api_v1_mcp_precheck_path, params: { api_key: plain, request_id: SecureRandom.uuid, round_id: SecureRandom.uuid, tool_name: "holdle_history_replay" }, headers: @auth
+    assert_response 402
+  end
+
+  test "两个独立回合并发预检最后一次，第二个确认不得免费放行" do
+    plain = build_api_key(quota: 1, plan_code: "welcome")
+    r1 = SecureRandom.uuid
+    r2 = SecureRandom.uuid
+    post api_v1_mcp_precheck_path, params: { api_key: plain, request_id: r1, round_id: SecureRandom.uuid, tool_name: "holdle_history_replay" }, headers: @auth
+    assert_response 200
+    post api_v1_mcp_precheck_path, params: { api_key: plain, request_id: r2, round_id: SecureRandom.uuid, tool_name: "holdle_ask" }, headers: @auth
+    assert_response 200
+    post api_v1_mcp_confirm_path, params: { api_key: plain, request_id: r1 }, headers: @auth
+    assert_response 200
+    post api_v1_mcp_confirm_path, params: { api_key: plain, request_id: r2 }, headers: @auth
+    assert_response 402
+    assert_equal true, response.parsed_body["quota_exhausted"]
+    assert_equal "released", UsageLog.find_by(request_id: r2).status
+    assert_equal 0, ApiKey.find_by(key_hash: Digest::SHA256.hexdigest(plain)).quota_remaining
+  end
+
+  test "历史模拟不合并到刚才没有round_id的普通问答" do
+    plain = build_api_key(quota: 3, plan_code: "welcome")
+    r1 = SecureRandom.uuid
+    post api_v1_mcp_precheck_path, params: { api_key: plain, request_id: r1, tool_name: "holdle_ask" }, headers: @auth
+    post api_v1_mcp_confirm_path, params: { api_key: plain, request_id: r1 }, headers: @auth
+    assert_equal 2, response.parsed_body["remaining"]
+    r2 = SecureRandom.uuid
+    post api_v1_mcp_precheck_path, params: { api_key: plain, request_id: r2, round_id: SecureRandom.uuid, tool_name: "holdle_history_replay" }, headers: @auth
+    post api_v1_mcp_confirm_path, params: { api_key: plain, request_id: r2 }, headers: @auth
+    assert_response 200
+    assert_equal 1, response.parsed_body["consumed"]
+    assert_equal 1, response.parsed_body["remaining"]
+  end
+
 end

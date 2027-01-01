@@ -116,6 +116,24 @@ class Users::ProfilesControllerTest < ActionDispatch::IntegrationTest
 
     assert_redirected_to new_user_session_path
   end
+
+  test "历史实验上线开关只在启用时扩展现有安装提示词" do
+    old = ENV["HOLDLE_HISTORY_REPLAY_ENABLED"]
+    user = users(:one)
+    create_key(user)
+    sign_in user
+    ENV.delete("HOLDLE_HISTORY_REPLAY_ENABLED")
+    get users_profile_path
+    assert_response :success
+    assert_select "textarea", text: /历史交易实验可选组件/, count: 0
+    ENV["HOLDLE_HISTORY_REPLAY_ENABLED"] = "1"
+    get users_profile_path
+    assert_response :success
+    assert_select "textarea", /历史交易实验可选组件/
+    assert_select "textarea", /HOLDLE_API_KEY/
+  ensure
+    ENV["HOLDLE_HISTORY_REPLAY_ENABLED"] = old
+  end
 end
 
 # 收藏页（Users::ProfilesController#favorites）：搜索 / 筛选 / 排序 / 分组 / 会员墙 / 分页
@@ -468,4 +486,6 @@ class Users::ProfilesFavoritesTest < ActionDispatch::IntegrationTest
 
     assert_redirected_to new_user_session_path
   end
+
+
 end

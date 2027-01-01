@@ -13,7 +13,19 @@ module Api
         api_key = find_by_plain_key(params[:api_key])
         return render json: { ok: false, error: "key 已停用" }, status: 403 if api_key&.status == "disabled"
         return render json: { ok: false, error: "key 无效" }, status: 401 unless api_key&.active?
-        return render json: { ok: false, error: "次数已用完，请充值" }, status: 402 if !api_key.unlimited? && api_key.quota_remaining <= 0
+        if !api_key.unlimited? && api_key.quota_remaining <= 0
+          # A history replay retry is safe only for the identical content-bound
+          # round that was most recently charged. Do not allow other zero-quota
+          # requests or the legacy generated-round fallback.
+          retry_round = params[:round_id].to_s.strip.presence
+          last = UsageLog.where(api_key_id: api_key.id, status: %w[confirmed merged])
+                         .order(confirmed_at: :desc).first
+          same_replay = params[:tool_name] == "holdle_history_replay" &&
+                        retry_round && last&.tool_name == "holdle_history_replay" &&
+                        last.round_id_source == UsageLog::ROUND_ID_SOURCE_CALLER &&
+                        last.round_id == retry_round
+          return render json: { ok: false, error: "次数已用完，请充值" }, status: 402 unless same_replay
+        end
 
         # 预占：记录 usage_log（request_id 幂等；并发下唯一索引兜底，冲突则取已存在记录）
         begin
@@ -70,6 +82,31 @@ module Api
             # 防新 agent 每轮首请求 precheck 不带 question 导致提问分析缺文本）
             question_fill = log.question.presence || params[:question].to_s.strip.presence
 
+            if log.tool_name == "holdle_history_replay"
+              # The replay service binds its round to the data hash. Never merge
+              # a new simulation into an unrelated legacy 90s question.
+              if current_round_id.blank?
+                log.update!(status: "released", consumed: 0)
+                next { released: true }
+              end
+              if last && last.tool_name == "holdle_history_replay" &&
+                 last.round_id_source == UsageLog::ROUND_ID_SOURCE_CALLER &&
+                 last.round_id == current_round_id
+                log.update!(status: "merged", consumed: 0, confirmed_at: Time.current,
+                            round_id: current_round_id, round_id_source: UsageLog::ROUND_ID_SOURCE_CALLER, question: question_fill)
+                next { merged: true, remaining: api_key.quota_remaining, round_id: current_round_id }
+              end
+              if !api_key.unlimited? && api_key.quota_remaining <= 0
+                log.update!(status: "released", consumed: 0)
+                next { quota_exhausted: true }
+              end
+              api_key.decrement_quota!
+              api_key.touch(:last_used_at)
+              log.update!(status: "confirmed", consumed: 1, confirmed_at: Time.current,
+                          round_id: current_round_id, round_id_source: UsageLog::ROUND_ID_SOURCE_CALLER, question: question_fill)
+              next { merged: false, remaining: api_key.quota_remaining, round_id: current_round_id }
+            end
+
             if last && last.round_id_source == UsageLog::ROUND_ID_SOURCE_GENERATED && (Time.current - last.confirmed_at) <= 90.seconds
               # 场景 A（方案③，round_id 多扣次兜底）：上一条 confirmed/merged 是 Rails 兜底生成的
               #（调用方未传 round_id，如 holdle_get_rules 每轮首请求），90s 内本请求并入上一条，防
@@ -86,7 +123,11 @@ module Api
                           round_id: current_round_id, round_id_source: last.round_id_source, question: question_fill)
               { merged: true, remaining: api_key.quota_remaining, round_id: current_round_id }
             elsif current_round_id
-              # ② 换了 round_id → 新回合正常扣费（即使 <90s，防连问白嫖）；round_id 用 precheck 透传值
+              # ② 新回合：预检后可能已被并发回合用完最后一次，锁内再确认。
+              if !api_key.unlimited? && api_key.quota_remaining <= 0
+                log.update!(status: "released", consumed: 0)
+                next { quota_exhausted: true }
+              end
               api_key.decrement_quota!
               api_key.touch(:last_used_at)
               log.update!(status: "confirmed", consumed: 1, confirmed_at: Time.current,
@@ -100,6 +141,10 @@ module Api
             else
               # ④ 未传 round_id 且超 90s → 新回合，round_id 由 Rails 生成兜底（标 generated 供场景 A 识别）
               round_id = SecureRandom.uuid
+              if !api_key.unlimited? && api_key.quota_remaining <= 0
+                log.update!(status: "released", consumed: 0)
+                next { quota_exhausted: true }
+              end
               api_key.decrement_quota!
               api_key.touch(:last_used_at)
               log.update!(status: "confirmed", consumed: 1, confirmed_at: Time.current,
@@ -111,6 +156,8 @@ module Api
 
         if result[:already_processed]
           render json: { ok: true, already_processed: true }
+        elsif result[:quota_exhausted]
+          render json: { ok: false, error: "次数已被其他回合用完", quota_exhausted: true, remaining: 0, consumed: 0 }, status: 402
         elsif result[:released]
           render json: { ok: false, error: "request 已释放" }, status: 400
         elsif result[:merged]
