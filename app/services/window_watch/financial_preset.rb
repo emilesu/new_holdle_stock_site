@@ -153,13 +153,19 @@ module WindowWatch
 
       private
 
-      # 锚点年份 = 库内最新已有年报 ROE 的财年（早于当前年）；财务库为空时回落当前年 - 1（原日历口径兜底）
+      # 锚点年份 = 库内最新已有年报 ROE 的财年（早于当前年元旦）；财务库为空时回落当前年 - 1（原日历口径兜底）
+      # 日期条件截断到年初而非今天：CN 年报口径固定 12-31，当年内任何年报行均为脏数据——
+      # 若误插如 2027-06-30 的 annual 行会把锚点拉到 2027，重现「窗口滚入无披露年→命中归零」事故
+      # （数据质量服务已设 future_report_date 台账，财报日期脏数据是本项目真实发生过的类别）
+      # 结果缓存 1 小时：该查询位于 preset_metrics 缓存 key 计算之前，不缓存则缓存命中时每请求仍跑聚合
       def disclosed_anchor_year
-        latest = FinancialIndicator.where(market: "CN", period_type: "annual")
-                                   .where.not(roe_avg: nil)
-                                   .where("report_date < ?", Date.current)
-                                   .maximum(:report_date)
-        latest ? latest.year : Date.current.year - 1
+        Rails.cache.fetch("ww_fin_anchor_year", expires_in: 1.hour) do
+          latest = FinancialIndicator.where(market: "CN", period_type: "annual")
+                                     .where.not(roe_avg: nil)
+                                     .where("report_date < ?", Date.current.beginning_of_year)
+                                     .maximum(:report_date)
+          latest ? latest.year : Date.current.year - 1
+        end
       end
     end
   end
