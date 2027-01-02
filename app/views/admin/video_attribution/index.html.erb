@@ -1,4 +1,10 @@
 <% content_for :admin_title, "视频来源统计" %>
+<%# 仅此报表：既有后台容器为 flex 子项，默认 min-width:auto 会被长表撑宽。
+    不改其他后台布局，让表格在自己的卡片内横向滚动。 %>
+<style>
+  body > .container-hl:has(> #video-attribution-report) { width: 100%; min-width: 0; }
+</style>
+<div id="video-attribution-report" class="min-w-0">
 <div class="mb-6 flex flex-col sm:flex-row sm:items-end sm:justify-between gap-3">
   <div>
     <h1 class="text-hl-22 font-bold text-ink">视频来源统计</h1>
@@ -34,7 +40,8 @@
     <p class="text-hl-14 text-muted-4">选定区间暂无已采集且未被排除的注册账号记录</p>
   </div>
 <% else %>
-  <div class="hl-card overflow-x-auto">
+  <p class="sm:hidden text-hl-12 text-muted-4 mb-2">左右滑动表格，查看全部指标。</p>
+  <div class="hl-card overflow-x-auto" role="region" aria-label="视频来源汇总表，可横向滚动" tabindex="0">
     <table class="w-full hl-table text-hl-13 min-w-[930px]">
       <thead>
         <tr class="border-b border-line">
@@ -84,4 +91,6 @@
   <p>AI 工具成功调用：仅统计既有 MCP 计费流水中 confirmed 或 merged 的有效工具调用（含规则检索）；问答/实验工具调用是其中成功调用 holdle_ask 或 holdle_history_replay 的账号，两列分别按用户去重。复制安装提示词、完成安装与成功调用 MCP 工具是不同的事；不计未确认、失败或释放流水，也无法观察外部客户端是否完成全部本地实验。</p>
   <p>付款：只计真实已付款且确认时点有效的订单，每列按账号去重。首次已付款可以在 AI 工具调用之前；“AI 后首次付款”要求第一笔支付时间严格晚于首次 AI 工具成功调用，“AI 后任意付款”含之后的复购。时间相等不算在后。人民币和美元付款人数分别显示，同一账号可能两列均出现；不合并金额。</p>
   <p>分子和分母来自同一注册队列，最近注册的账号可能尚未完成后续使用。本站只统计带合法标签的同一现有会话，不能跨设备匹配、证明某视频导致付款，也没有匿名访问量分母。百度 / Clarity 的访问量另行查看，不与此处账号数拼接计算访问转化率。</p>
+</div>
+
 </div>

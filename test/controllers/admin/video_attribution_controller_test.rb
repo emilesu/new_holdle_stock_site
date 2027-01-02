@@ -44,6 +44,7 @@ class Admin::VideoAttributionControllerTest < ActionDispatch::IntegrationTest
     assert_includes response.body, "AI 工具成功调用"
     assert_includes response.body, "无法观察外部客户端是否完成全部本地实验"
     assert_includes response.body, "不能推断最初来自哪个视频平台"
+    assert_select "#video-attribution-report [role=region].overflow-x-auto[tabindex=0]", count: 1
     refute_includes response.body, user.email
     refute_includes response.body, user.nickname
     refute_includes response.body, "SECRET_TEST_QUESTION"
