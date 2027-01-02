@@ -1,4 +1,5 @@
 require "test_helper"
+require "minitest/mock"
 
 # PR-5 账号归并服务：数据迁移、凭据补位、归档与审计
 class UserMergeServiceTest < ActiveSupport::TestCase
@@ -89,6 +90,60 @@ class UserMergeServiceTest < ActiveSupport::TestCase
 
     @target.update!(archived_at: Time.current)
     assert_raises(UserMergeService::Error) { UserMergeService.new(source: @source, target: @target).call }
+  end
+
+  test "审计日志写入失败时源、目标的所有迁移和归档原子回滚" do
+    @source.update!(weixin_unionid: "atomic_union", weixin_web_openid: "atomic_web",
+                    reset_password_token: "atomic_reset")
+    @source.favorite!(@stock_a)
+    @source.favorite!(@stock_b)
+    @target.favorite!(@stock_a, rating: 5)
+    message = @source.messages.first
+    order = Order.create!(user: @source, amount_cents: 100, status: "paid", paid_at: Time.current)
+    key = ApiKey.create!(user: @source, key_hash: SecureRandom.hex(32), key_prefix: "hl_source",
+                         plan_code: "welcome", quota_remaining: 15)
+    target_key = ApiKey.create!(user: @target, key_hash: SecureRandom.hex(32), key_prefix: "hl_target",
+                               plan_code: "welcome", quota_remaining: 15)
+    usage = UsageLog.create!(user: @source, api_key: key, request_id: SecureRandom.uuid,
+                             status: "confirmed", confirmed_at: Time.current, tool_name: "holdle_ask")
+    adjustment = ApiKeyAdjustment.create!(user: @source, api_key: key, admin: @target, delta: 1, reason: "synthetic")
+    lost_conflict = @source.identities.create!(provider: "google_oauth2", uid: "source_google")
+    moved_identity = @source.identities.create!(provider: "github", uid: "source_github")
+    @target.identities.create!(provider: "google_oauth2", uid: "target_google")
+    email = @source.email
+
+    fail_log = ->(**_args) { raise ActiveRecord::RecordInvalid.new(MergeLog.new) }
+    MergeLog.stub(:create!, fail_log) do
+      assert_raises(ActiveRecord::RecordInvalid) do
+        UserMergeService.new(source: @source, target: @target).call
+      end
+    end
+
+    @source.reload
+    @target.reload
+    assert_nil @source.archived_at
+    assert_equal email, @source.email
+    assert_equal "atomic_union", @source.weixin_unionid
+    assert_equal "atomic_web", @source.weixin_web_openid
+    assert_equal "atomic_reset", @source.reset_password_token
+    assert_nil @target.weixin_unionid
+    assert_nil @target.weixin_web_openid
+    assert_equal 2, @source.user_favorites.count
+    assert_equal 1, @target.user_favorites.count
+    assert_equal 5, UserFavorite.find_by!(user: @target, stock: @stock_a).rating
+    [message, order, key, usage, adjustment, lost_conflict, moved_identity].each do |record|
+      assert_equal @source.id, record.reload.user_id
+    end
+    assert key.reload.active?
+    assert target_key.reload.active?
+    assert_equal 0, MergeLog.count
+  end
+
+  test "已有的重复归并守卫仍然拒绝已归档源且审计只记录一次" do
+    UserMergeService.new(source: @source, target: @target).call
+    @source.reload
+    assert_raises(UserMergeService::Error) { UserMergeService.new(source: @source, target: @target).call }
+    assert_equal 1, MergeLog.count
   end
 
   test "归档账号禁止登录" do

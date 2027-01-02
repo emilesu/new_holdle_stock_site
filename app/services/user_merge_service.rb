@@ -31,17 +31,19 @@ class UserMergeService
       s.merge!(move_wechat_credentials)
       s.merge!(move_identities)
       archive_source!
+      # Keep the existing audit record atomic with ownership migration: a report
+      # must never see migrated orders/usage before the corresponding MergeLog.
+      # If the log fails, the original merge transaction rolls back.
+      MergeLog.create!(
+        source_user_id: source.id,
+        target_user_id: target.id,
+        admin_user_id: admin&.id,
+        channel: channel,
+        payload: { snapshot: snapshot, stats: s }.to_json,
+        note: note
+      )
       s
     end
-
-    MergeLog.create!(
-      source_user_id: source.id,
-      target_user_id: target.id,
-      admin_user_id: admin&.id,
-      channel: channel,
-      payload: { snapshot: snapshot, stats: stats }.to_json,
-      note: note
-    )
     stats
   end
 
