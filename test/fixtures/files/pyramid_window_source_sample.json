@@ -1,0 +1,413 @@
+{
+  "description": "Read-only annual input snapshot for AM/AMPY window parity only; historical values may contain known source-concept issues. Not a correction or market-score expectation. Source snapshot SHA b7109fd292926f039f664742bd3d1f9474619fca5591ee0c1f48518d218c9269.",
+  "stocks": [
+    {
+      "symbol": "AM",
+      "market": "US",
+      "rows": [
+        {
+          "year": 2020,
+          "date": "2020-12-31",
+          "report_type": "US_ANNUAL",
+          "report_status": "pending",
+          "values": {
+            "indicator": {
+              "roe_avg": "-4.41",
+              "gross_margin": "81.64",
+              "net_sales_rate": "-13.6",
+              "asset_liab_ratio": "56.9",
+              "basic_eps": "-0.26",
+              "unlevered_roe": "0.44",
+              "unlevered_roe_flag": 0,
+              "disclosed_at": null
+            },
+            "income": {
+              "total_revenue": "971391000.0",
+              "net_income_to_shareholders": "-122527000.0"
+            },
+            "balance": {
+              "total_assets": "5610912000.0",
+              "total_equity": "2418286000.0",
+              "parent_equity": "2418286000.0",
+              "cash_and_cash_equivalents": "640000.0",
+              "accounts_receivable": "74561000.0",
+              "property_plant_equipment": "3254044000.0"
+            },
+            "cash": {
+              "operating_cash_flow": "753382000.0"
+            }
+          }
+        },
+        {
+          "year": 2021,
+          "date": "2021-12-31",
+          "report_type": "US_ANNUAL",
+          "report_status": "pending",
+          "values": {
+            "indicator": {
+              "roe_avg": "14.1",
+              "gross_margin": "82.51",
+              "net_sales_rate": "36.92",
+              "asset_liab_ratio": "58.75",
+              "basic_eps": "0.69",
+              "unlevered_roe": "8.52",
+              "unlevered_roe_flag": 0,
+              "disclosed_at": null
+            },
+            "income": {
+              "total_revenue": "968874000.0",
+              "net_income_to_shareholders": "331617000.0"
+            },
+            "balance": {
+              "total_assets": "5544001000.0",
+              "total_equity": "2286698000.0",
+              "parent_equity": "2286698000.0",
+              "cash_and_cash_equivalents": null,
+              "accounts_receivable": "81197000.0",
+              "property_plant_equipment": "3394746000.0"
+            },
+            "cash": {
+              "operating_cash_flow": "709752000.0"
+            }
+          }
+        },
+        {
+          "year": 2022,
+          "date": "2022-12-31",
+          "report_type": "US_ANNUAL",
+          "report_status": "pending",
+          "values": {
+            "indicator": {
+              "roe_avg": "14.57",
+              "gross_margin": "80.41",
+              "net_sales_rate": "35.46",
+              "asset_liab_ratio": "62.14",
+              "basic_eps": "0.68",
+              "unlevered_roe": "8.39",
+              "unlevered_roe_flag": 0,
+              "disclosed_at": null
+            },
+            "income": {
+              "total_revenue": "990657000.0",
+              "net_income_to_shareholders": "326242000.0"
+            },
+            "balance": {
+              "total_assets": "5791320000.0",
+              "total_equity": "2192318000.0",
+              "parent_equity": "2192318000.0",
+              "cash_and_cash_equivalents": null,
+              "accounts_receivable": "86152000.0",
+              "property_plant_equipment": "3751431000.0"
+            },
+            "cash": {
+              "operating_cash_flow": "699604000.0"
+            }
+          }
+        },
+        {
+          "year": 2023,
+          "date": "2023-12-31",
+          "report_type": "US_ANNUAL",
+          "report_status": "pending",
+          "values": {
+            "indicator": {
+              "roe_avg": "17.12",
+              "gross_margin": "79.54",
+              "net_sales_rate": "35.69",
+              "asset_liab_ratio": "62.5",
+              "basic_eps": "0.77",
+              "unlevered_roe": "9.94",
+              "unlevered_roe_flag": 0,
+              "disclosed_at": null
+            },
+            "income": {
+              "total_revenue": "1112443000.0",
+              "net_income_to_shareholders": "371786000.0"
+            },
+            "balance": {
+              "total_assets": "5737618000.0",
+              "total_equity": "2151731000.0",
+              "parent_equity": "2151731000.0",
+              "cash_and_cash_equivalents": "66000.0",
+              "accounts_receivable": "88610000.0",
+              "property_plant_equipment": "3793523000.0"
+            },
+            "cash": {
+              "operating_cash_flow": "779063000.0"
+            }
+          }
+        },
+        {
+          "year": 2024,
+          "date": "2024-12-31",
+          "report_type": "US_ANNUAL",
+          "report_status": "pending",
+          "values": {
+            "indicator": {
+              "roe_avg": "18.79",
+              "gross_margin": "80.29",
+              "net_sales_rate": "36.24",
+              "asset_liab_ratio": "63.29",
+              "basic_eps": "0.83",
+              "unlevered_roe": "10.55",
+              "unlevered_roe_flag": 0,
+              "disclosed_at": null
+            },
+            "income": {
+              "total_revenue": "1176865000.0",
+              "net_income_to_shareholders": "400892000.0"
+            },
+            "balance": {
+              "total_assets": "5761748000.0",
+              "total_equity": "2115171000.0",
+              "parent_equity": "2115171000.0",
+              "cash_and_cash_equivalents": null,
+              "accounts_receivable": "115180000.0",
+              "property_plant_equipment": "3881621000.0"
+            },
+            "cash": {
+              "operating_cash_flow": "843994000.0"
+            }
+          }
+        },
+        {
+          "year": 2025,
+          "date": "2025-12-31",
+          "report_type": "US_ANNUAL",
+          "report_status": "pending",
+          "values": {
+            "indicator": {
+              "roe_avg": "20.22",
+              "gross_margin": "80.49",
+              "net_sales_rate": "34.77",
+              "asset_liab_ratio": "66.49",
+              "basic_eps": "0.86",
+              "unlevered_roe": "10.64",
+              "unlevered_roe_flag": 0,
+              "disclosed_at": null
+            },
+            "income": {
+              "total_revenue": "1259098000.0",
+              "net_income_to_shareholders": "413163000.0"
+            },
+            "balance": {
+              "total_assets": "5884116000.0",
+              "total_equity": "1972041000.0",
+              "parent_equity": "1972041000.0",
+              "cash_and_cash_equivalents": "180435000.0",
+              "accounts_receivable": "106771000.0",
+              "property_plant_equipment": "3454572000.0"
+            },
+            "cash": {
+              "operating_cash_flow": "932464000.0"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "symbol": "AMPY",
+      "market": "US",
+      "rows": [
+        {
+          "year": 2020,
+          "date": "2020-12-31",
+          "report_type": "US_ANNUAL",
+          "report_status": "pending",
+          "values": {
+            "indicator": {
+              "roe_avg": "-231.74",
+              "gross_margin": "4.29",
+              "net_sales_rate": "-229.55",
+              "asset_liab_ratio": "108.77",
+              "basic_eps": "-12.34",
+              "unlevered_roe": null,
+              "unlevered_roe_flag": 2,
+              "disclosed_at": null
+            },
+            "income": {
+              "total_revenue": "200888000.0",
+              "net_income_to_shareholders": "-464030000.0"
+            },
+            "balance": {
+              "total_assets": "384759000.0",
+              "total_equity": "-33737000.0",
+              "parent_equity": "-33737000.0",
+              "cash_and_cash_equivalents": "10364000.0",
+              "accounts_receivable": "30901000.0",
+              "property_plant_equipment": "926477000.0"
+            },
+            "cash": {
+              "operating_cash_flow": "74330000.0"
+            }
+          }
+        },
+        {
+          "year": 2021,
+          "date": "2021-12-31",
+          "report_type": "US_ANNUAL",
+          "report_status": "pending",
+          "values": {
+            "indicator": {
+              "roe_avg": "65.07",
+              "gross_margin": "43.86",
+              "net_sales_rate": "-9.35",
+              "asset_liab_ratio": "114.25",
+              "basic_eps": "-0.84",
+              "unlevered_roe": null,
+              "unlevered_roe_flag": 2,
+              "disclosed_at": null
+            },
+            "income": {
+              "total_revenue": "335779000.0",
+              "net_income_to_shareholders": "-32070000.0"
+            },
+            "balance": {
+              "total_assets": "455100000.0",
+              "total_equity": "-64841000.0",
+              "parent_equity": "-64841000.0",
+              "cash_and_cash_equivalents": "18799000.0",
+              "accounts_receivable": "91967000.0",
+              "property_plant_equipment": "145324000.0"
+            },
+            "cash": {
+              "operating_cash_flow": "62969000.0"
+            }
+          }
+        },
+        {
+          "year": 2022,
+          "date": "2022-12-31",
+          "report_type": "US_ANNUAL",
+          "report_status": "pending",
+          "values": {
+            "indicator": {
+              "roe_avg": "-166.77",
+              "gross_margin": "52.44",
+              "net_sales_rate": "12.62",
+              "asset_liab_ratio": "100.99",
+              "basic_eps": "1.44",
+              "unlevered_roe": null,
+              "unlevered_roe_flag": 2,
+              "disclosed_at": null
+            },
+            "income": {
+              "total_revenue": "407761000.0",
+              "net_income_to_shareholders": "55147000.0"
+            },
+            "balance": {
+              "total_assets": "459478000.0",
+              "total_equity": "-4565000.0",
+              "parent_equity": "-4565000.0",
+              "cash_and_cash_equivalents": null,
+              "accounts_receivable": "80455000.0",
+              "property_plant_equipment": "147496000.0"
+            },
+            "cash": {
+              "operating_cash_flow": "64485000.0"
+            }
+          }
+        },
+        {
+          "year": 2023,
+          "date": "2023-12-31",
+          "report_type": "US_ANNUAL",
+          "report_status": "pending",
+          "values": {
+            "indicator": {
+              "roe_avg": "203.25",
+              "gross_margin": "31.81",
+              "net_sales_rate": "127.68",
+              "asset_liab_ratio": "46.99",
+              "basic_eps": "9.63",
+              "unlevered_roe": "75.66",
+              "unlevered_roe_flag": 0,
+              "disclosed_at": null
+            },
+            "income": {
+              "total_revenue": "288271000.0",
+              "net_income_to_shareholders": "375151000.0"
+            },
+            "balance": {
+              "total_assets": "737674000.0",
+              "total_equity": "391036000.0",
+              "parent_equity": "391036000.0",
+              "cash_and_cash_equivalents": "20746000.0",
+              "accounts_receivable": "39096000.0",
+              "property_plant_equipment": "149069000.0"
+            },
+            "cash": {
+              "operating_cash_flow": "141590000.0"
+            }
+          }
+        },
+        {
+          "year": 2024,
+          "date": "2024-12-31",
+          "report_type": "US_ANNUAL",
+          "report_status": "pending",
+          "values": {
+            "indicator": {
+              "roe_avg": "3.24",
+              "gross_margin": "27.09",
+              "net_sales_rate": "4.39",
+              "asset_liab_ratio": "45.27",
+              "basic_eps": "0.31",
+              "unlevered_roe": "4.48",
+              "unlevered_roe_flag": 0,
+              "disclosed_at": null
+            },
+            "income": {
+              "total_revenue": "282992000.0",
+              "net_income_to_shareholders": "12324000.0"
+            },
+            "balance": {
+              "total_assets": "747076000.0",
+              "total_equity": "408912000.0",
+              "parent_equity": "408912000.0",
+              "cash_and_cash_equivalents": null,
+              "accounts_receivable": "39713000.0",
+              "property_plant_equipment": "150511000.0"
+            },
+            "cash": {
+              "operating_cash_flow": "51293000.0"
+            }
+          }
+        },
+        {
+          "year": 2025,
+          "date": "2025-12-31",
+          "report_type": "US_ANNUAL",
+          "report_status": "pending",
+          "values": {
+            "indicator": {
+              "roe_avg": "10.14",
+              "gross_margin": "21.22",
+              "net_sales_rate": "16.69",
+              "asset_liab_ratio": "23.66",
+              "basic_eps": "1.03",
+              "unlevered_roe": "11.24",
+              "unlevered_roe_flag": 0,
+              "disclosed_at": null
+            },
+            "income": {
+              "total_revenue": "256097000.0",
+              "net_income_to_shareholders": "41601000.0"
+            },
+            "balance": {
+              "total_assets": "600900000.0",
+              "total_equity": "458723000.0",
+              "parent_equity": "458723000.0",
+              "cash_and_cash_equivalents": "60666000.0",
+              "accounts_receivable": "30141000.0",
+              "property_plant_equipment": "154954000.0"
+            },
+            "cash": {
+              "operating_cash_flow": "49200000.0"
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

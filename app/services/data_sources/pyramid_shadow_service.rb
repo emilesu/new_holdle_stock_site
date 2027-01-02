@@ -27,7 +27,7 @@ module DataSources
       # @param stock [Stock] 需已预加载 preloaded_* 财务数据（或接受逐股查询）
       # @return [Hash, nil] { plan_a:, plan_b: }；无财务数据返回 nil
       def call(stock)
-        financial_years = stock.financial_years.select { |y| y.to_i >= Date.current.year - 5 }.sort.last(5)
+        financial_years = PyramidAnnualWindow.call(stock)
         return nil if financial_years.empty?
 
         all_data = financial_years.map { |year| stock.get_financial_data_by_year(year) }.compact

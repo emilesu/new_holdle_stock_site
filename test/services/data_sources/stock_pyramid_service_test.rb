@@ -120,6 +120,7 @@ module DataSources
     end
 
     test "3. 5年完整高增长数据应得高分（方案B全项累加精确校验）" do
+      travel_to(Time.zone.local(2026, 11, 27, 12)) # Frozen original annual score fixture.
       create_financial_data([
         { year: 2021, roe: 25.0, gross_margin: 45.0, net_sales_rate: 18.0,
           basic_eps: 3.5, asset_liab_ratio: 40.0,
@@ -220,6 +221,7 @@ module DataSources
     end
 
     test "6. 存在ROE为负时ROE两项归零且现金分归零" do
+      travel_to(Time.zone.local(2026, 11, 27, 12)) # Frozen original annual score fixture.
       flat_year = lambda do |year, roe|
         { year: year, roe: roe, gross_margin: 40.0, net_sales_rate: 15.0,
           basic_eps: 2.0, asset_liab_ratio: 50.0,

@@ -66,7 +66,7 @@ module DataSources
         score = 0
         symbol = stock.symbol
 
-        financial_years = stock.financial_years.select { |y| y.to_i >= Date.current.year - 5 }.sort.last(5)
+        financial_years = PyramidAnnualWindow.call(stock)
         Rails.logger.info "[PyramidService] #{symbol} financial_years(近5年): #{financial_years.inspect}"
         return 0.tap { Rails.logger.warn "[PyramidService] #{symbol} 无财务年份数据，总分=0" } if financial_years.empty?
 
