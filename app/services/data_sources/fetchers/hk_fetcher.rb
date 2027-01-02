@@ -100,6 +100,9 @@ module DataSources
           log_progress(stock, "报告期次", :failed, periods.nil? ? "期次分页不完整，本次不入库" : "未获取到报告期次")
           return false
         end
+        unless annual_period_baseline_complete?(stock, market, periods, inferred_nonannual_dates: @inferred_nonannual_dates || Set.new)
+          return { success: false, changed: false }
+        end
         annual_count = periods.count { |p| p[:period_type] == "annual" }
         puts "  📅 获取到 #{periods.size} 个报告期次（其中年报 #{annual_count} 期）"
 
@@ -128,6 +131,7 @@ module DataSources
       # 备选数据源: RPT_HKF10_FN_INCOME_PC（需分页，按 DATE_TYPE_CODE 判期次）
       # 返回 [{ report_date: Date, period_type: String }, ...]，按报告日期倒序
       def fetch_report_periods(symbol)
+        @inferred_nonannual_dates = Set.new
         entries = fetch_periods_from_cashflow_summary(symbol)
         return nil if entries.nil?
         entries = fetch_periods_from_income_pc(symbol) if entries.empty?
@@ -163,16 +167,20 @@ module DataSources
         return nil if (result.key?("pages") && (pages.nil? || pages > 1)) ||
                       (result.key?("count") && count != data.size) || data.size > 1
         return [] if data.empty?
-        report_list = data.first["REPORT_LIST"] || []
+        report_list = data.first["REPORT_LIST"]
         return nil unless report_list.is_a?(Array)
-        report_list.filter_map do |r|
+        entries = report_list.filter_map do |r|
+          return nil unless r.is_a?(Hash)
           period_type = REPORT_TYPE_MAP[r["REPORT_TYPE"].to_s]
-          date_str = r["REPORT_DATE"].to_s.split(" ").first
-          next if period_type.nil? || date_str.empty?
+          next if period_type.nil?
+          date_str = r["REPORT_DATE"].to_s.split(" ").first.to_s
+          return nil if date_str.empty?
           { report_date: Date.parse(date_str), period_type: period_type }
         rescue ArgumentError
-          nil
+          return nil
         end
+        return nil if report_list.any? && entries.empty?
+        entries
       rescue
         nil
       end
@@ -190,14 +198,19 @@ module DataSources
         items = complete_result_pages(BASE_URL, params)
         return nil if items.nil?
 
-        items.filter_map do |item|
-          date_str = item["REPORT_DATE"].to_s.split(" ").first
-          next if date_str.empty?
+        items.map do |item|
+          return nil unless item.is_a?(Hash)
+          date_str = item["REPORT_DATE"].to_s.split(" ").first.to_s
+          return nil if date_str.empty?
           date = Date.parse(date_str)
-          period_type = DATE_TYPE_MAP[item["DATE_TYPE_CODE"].to_s] || period_type_for_date(date)
+          period_type = DATE_TYPE_MAP[item["DATE_TYPE_CODE"].to_s]
+          unless period_type
+            period_type = period_type_for_date(date)
+            (@inferred_nonannual_dates ||= Set.new).add(date) if period_type != "annual"
+          end
           { report_date: date, period_type: period_type }
         rescue ArgumentError
-          nil
+          return nil
         end
       rescue
         nil

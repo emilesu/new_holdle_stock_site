@@ -115,6 +115,10 @@ module DataSources
 
         # Step 1: 获取美股 SECUCODE（如 AAPL → AAPL.O）
         secucode = resolve_secucode(symbol)
+        if secucode == false
+          log_progress(stock, "SECUCODE", :failed, "代码来源失败，本次不入库或回退")
+          return { success: false, changed: false }
+        end
         unless secucode
           log_progress(stock, "SECUCODE", :failed, "无法解析美股代码")
           # 东财 orgprofile 对部分正常标的（实测 AVB/EQR/WBS 等）也返回空，
@@ -132,6 +136,9 @@ module DataSources
         if periods.empty?
           log_progress(stock, "报告期次", :failed, "未获取到报告期次")
           return fallback_indicator_with_db_periods(stock)
+        end
+        unless annual_period_baseline_complete?(stock, market, periods)
+          return { success: false, changed: false }
         end
         annual_count = periods.count { |p| p[:period_type] == "annual" }
         puts "  获取到 #{periods.size} 个报告期次（其中年报 #{annual_count} 期）"
@@ -219,6 +226,7 @@ module DataSources
         @currency_new_report_ids = nil
         @currency_source_enabled = false
         secucode = resolve_secucode(stock.symbol)
+        return { status: :failed, reason: "SECUCODE 来源失败", updated: 0 } if secucode == false
         unless secucode
           # 代码解析失败也要用库内已有报表重算，避免指标永远停在 nil
           calc = recompute_unlevered(stock)
@@ -234,6 +242,9 @@ module DataSources
           return { status: :failed, reason: reason, updated: calc[:updated] }
         end
 
+        unless annual_period_baseline_complete?(stock, stock.market, periods)
+          return { status: :failed, reason: "期次遗漏已有年报", updated: 0 }
+        end
         DataSources::UsFinancialCurrencyMetadataService.begin_refresh(stock: stock, periods: periods, source_enabled: false)
         results = []
         results << fetch_and_save_report(stock, secucode, stock.market, "RPT_USF10_FN_INCOME",
@@ -273,21 +284,44 @@ module DataSources
         }
 
         response = http_get(BASE_URL, params: params)
-        data = extract_data_list(response)
+        data = secucode_response_rows(response)
+        return false if data.nil?
 
         # 若转换后未找到，尝试原始符号（兼容东财保留点号格式的代码）；
         # 含 / 或 ^ 的代码原样查询实测必空（东财美股无此格式），跳过重试避免注定失败的请求
         if data.empty? && clean_symbol != symbol && !symbol.match?(%r{[/^]})
           params[:filter] = %((SECURITY_CODE="#{symbol}"))
           response = http_get(BASE_URL, params: params)
-          data = extract_data_list(response)
+          data = secucode_response_rows(response)
+          return false if data.nil?
         end
 
         # Retain actual orgprofile identity rows for the metadata path. The
         # legacy resolver retains its established behavior; metadata rejects
         # ambiguity or another symbol before considering any currency write.
         @currency_identity_rows = data if @currency_source_enabled
-        data.first&.dig("SECUCODE")
+        data.empty? ? nil : data.first["SECUCODE"]
+      rescue StandardError
+        false
+      end
+
+      # Unlike the legacy extractor, absence and HTTP/malformed results must
+      # have distinct outcomes. Explicit unsupported/empty responses can use
+      # the established Yahoo path; a failed request cannot.
+      def secucode_response_rows(response)
+        return nil unless response.is_a?(Hash)
+        return [] if response["success"] == false && response["code"].to_s == "9501" && response["result"].nil?
+        return nil if response["success"] == false
+        result = response["result"]
+        return [] if response.key?("result") && result.nil? && response["success"] == true && response["code"].to_s == "0"
+        return nil unless result.is_a?(Hash) && result["data"].is_a?(Array)
+        data = result["data"]
+        pages = strict_nonnegative_integer(result["pages"])
+        count = strict_nonnegative_integer(result["count"])
+        return nil if (result.key?("pages") && (pages.nil? || pages > 1)) ||
+                      (result.key?("count") && count != data.size)
+        return nil if data.any? && !data.all? { |row| row.is_a?(Hash) && row["SECUCODE"].is_a?(String) && row["SECUCODE"].present? }
+        data
       end
 
       def find_or_create_financial_report(stock, **args)
@@ -320,14 +354,16 @@ module DataSources
         return [] if data.empty?
 
         entries = data.filter_map do |item|
-          date_str = item["REPORT_DATE"].to_s.split(" ").first
-          next if date_str.empty?
+          return nil unless item.is_a?(Hash)
           period_type = us_period_type(item["REPORT"], item["REPORT_TYPE"])
-          next if period_type.nil?
+          next if period_type.nil? # e.g. single-quarter non-cumulative variants
+          date_str = item["REPORT_DATE"].to_s.split(" ").first.to_s
+          return nil if date_str.empty?
           { report_date: Date.parse(date_str), period_type: period_type }
         rescue ArgumentError
-          nil
+          return nil
         end
+        return nil if entries.empty?
 
         allowed = retention_period_set(entries)
         entries.select { |e| allowed.include?([ e[:period_type], e[:report_date] ]) }

@@ -262,6 +262,22 @@ module DataSources
         removed
       end
 
+      # US/HK year-end dates are not calendar-based; annual history must not
+      # silently disappear from a refreshed whitelist. An explicitly supplied
+      # same date with a different retained period type remains eligible for
+      # the established misclassification correction.
+      def annual_period_baseline_complete?(stock, market, periods, inferred_nonannual_dates: Set.new)
+        dates = periods.reject { |period| period[:period_type] != "annual" && inferred_nonannual_dates.include?(period[:report_date]) }
+                       .map { |period| period[:report_date] }.to_set
+        existing = existing_period_pairs(stock, market)
+        existing.merge(FinancialReport.where(stock_id: stock.id, market: market).distinct.pluck(:period_type, :report_date))
+        missing = existing.select { |type, date| type == "annual" && !dates.include?(date) }
+        return true if missing.empty?
+
+        Rails.logger.warn "[#{self.class}] #{stock.symbol} 本次期次遗漏已存年报日期 #{missing.map(&:last).sort.join(', ')}，保留原数据"
+        false
+      end
+
       # 该股票当前库里已有的 (period_type, report_date) 期次集合（清理前的完整性基线）
       def existing_period_pairs(stock, market)
         CHILD_MODELS.flat_map do |model|

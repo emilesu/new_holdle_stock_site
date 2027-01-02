@@ -52,6 +52,11 @@ class CrawlerJob < ApplicationJob
         context.start!(total_count: scope.count)
 
         result = call_service(task, params)
+        if task.service_class == DataSources::EastMoneyFinanceService &&
+           task.method_name.to_s == "call" && result.is_a?(Hash) &&
+           result[:success] == 0 && result[:failed].to_i.positive?
+          raise "#{task.name}无成功股票，全部 #{result[:failed]} 只失败"
+        end
         context.finish!(message: finish_message(task, result))
       rescue => e
         Rails.logger.error "[CrawlerJob] #{task.key} 执行失败: #{e.class}: #{e.message}"
