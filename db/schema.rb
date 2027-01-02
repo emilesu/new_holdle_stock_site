@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[7.1].define(version: 2026_12_13_080000) do
+ActiveRecord::Schema[7.1].define(version: 2027_01_02_090000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "plpgsql"
 
@@ -737,6 +737,18 @@ ActiveRecord::Schema[7.1].define(version: 2026_12_13_080000) do
     t.index ["weixin_web_openid"], name: "index_users_on_weixin_web_openid", unique: true
   end
 
+  create_table "video_registrations", force: :cascade do |t|
+    t.bigint "user_id", null: false
+    t.string "source", limit: 8
+    t.string "medium", limit: 7
+    t.string "campaign", limit: 24
+    t.datetime "captured_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["user_id"], name: "index_video_registrations_on_user_id", unique: true
+    t.check_constraint "source IS NULL AND medium IS NULL AND campaign IS NULL AND captured_at IS NULL OR source IS NOT NULL AND medium IS NOT NULL AND campaign IS NOT NULL AND captured_at IS NOT NULL AND ((source::text = ANY (ARRAY['bilibili'::character varying, 'youtube'::character varying]::text[])) AND medium::text = 'video'::text OR source::text = 'wechat'::text AND medium::text = 'article'::text) AND (campaign::text = 'ai_research_system'::text OR campaign::text ~ '^investment_lab_[0-9]{2,3}$'::text)", name: "video_registrations_valid_tag"
+  end
+
   create_table "videos", comment: "视频展示", force: :cascade do |t|
     t.string "title", null: false, comment: "视频标题"
     t.string "cover_url", comment: "封面图 URL"
@@ -843,5 +855,6 @@ ActiveRecord::Schema[7.1].define(version: 2026_12_13_080000) do
   add_foreign_key "usage_logs", "users"
   add_foreign_key "user_favorites", "stocks"
   add_foreign_key "user_favorites", "users"
+  add_foreign_key "video_registrations", "users", on_delete: :cascade
   add_foreign_key "window_watch_snapshot_stocks", "window_watch_snapshots"
 end

@@ -194,6 +194,7 @@ Rails.application.routes.draw do
 
     # T7 Phase3：AI 提问分析报表（只读）
     get "usage_analytics", to: "usage_analytics#index"
+    get "video_attribution", to: "video_attribution#index"
     resources :stocks, only: [:index, :show, :edit, :update] do
       collection do
         get :sectors

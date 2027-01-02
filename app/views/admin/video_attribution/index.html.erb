@@ -1,0 +1,87 @@
+<% content_for :admin_title, "视频来源统计" %>
+<div class="mb-6 flex flex-col sm:flex-row sm:items-end sm:justify-between gap-3">
+  <div>
+    <h1 class="text-hl-22 font-bold text-ink">视频来源统计</h1>
+    <p class="mt-1 text-hl-13 text-muted">同一新注册账号队列的首次 AI 使用与真实付款 · 站内汇总</p>
+  </div>
+  <div class="flex gap-2">
+    <% VideoAttributionReport::DAYS.each do |days| %>
+      <%= link_to "近 #{days} 天", admin_video_attribution_path(days: days),
+          class: "px-4 py-2 rounded text-hl-13 border transition-colors #{@days == days ? 'border-ink bg-ink text-white' : 'border-line text-muted hover:border-ink'}" %>
+    <% end %>
+  </div>
+</div>
+
+<div class="hl-card p-5 mb-6 space-y-2 text-hl-13 text-muted">
+  <p><strong class="text-ink">时间范围（上海时间）：</strong>近 <%= @days %> 个自然日（含今天），以新建账号时间入组，后续事件自注册累计到报表时点 <%= @report.as_of.strftime("%Y-%m-%d %H:%M:%S") %>（不含）。</p>
+  <% if @report.launch_at %>
+    <p>采集起始配置：<%= @report.launch_at.in_time_zone("Asia/Shanghai").strftime("%Y-%m-%d %H:%M:%S") %>。
+      <% if @report.requested_start < @report.launch_at %>
+        <strong class="text-ink">选定区间早于启用的时段未采集，不视为零。</strong>
+      <% end %>
+    </p>
+  <% else %>
+    <p><strong class="text-ink">尚未配置采集起始时间。</strong>无法确认所选区间的采集覆盖；仅显示已有注册记录，不把未采集时段视为零。</p>
+  <% end %>
+  <% unless @report.enabled %>
+    <p><strong class="text-ink">当前未启用新注册来源采集。</strong>历史已有记录仍可查看；停用时段不计为零。</p>
+  <% end %>
+  <p>排除账号归并涉及账号（源、目标）及归档账号：<strong class="text-ink"><%= @report.excluded %></strong> 个，不把归并迁移来的使用及付款记录嫁接到新来源。</p>
+</div>
+
+<% if @report.rows.empty? %>
+  <div class="hl-card px-6 py-12 text-center">
+    <p class="text-hl-14 text-muted-4">选定区间暂无已采集且未被排除的注册账号记录</p>
+  </div>
+<% else %>
+  <div class="hl-card overflow-x-auto">
+    <table class="w-full hl-table text-hl-13 min-w-[930px]">
+      <thead>
+        <tr class="border-b border-line">
+          <th class="px-4 py-3 text-left">来源 / 形式 / 内容</th>
+          <th class="px-4 py-3 text-right">新建账号</th>
+          <th class="px-4 py-3 text-right">AI 成功使用</th>
+          <th class="px-4 py-3 text-right">问答或历史实验</th>
+          <th class="px-4 py-3 text-right">首次已付款</th>
+          <th class="px-4 py-3 text-right">AI 后首次付款</th>
+          <th class="px-4 py-3 text-right">AI 后任意付款</th>
+          <th class="px-4 py-3 text-right">人民币付款用户</th>
+          <th class="px-4 py-3 text-right">美元付款用户</th>
+        </tr>
+      </thead>
+      <tbody class="divide-y divide-line">
+        <% @report.rows.each do |row| %>
+          <tr>
+            <td class="px-4 py-3 text-ink">
+              <% if row["source"] %>
+                <span class="font-medium"><%= row["source"] %></span> · <%= row["medium"] %>
+                <span class="block text-hl-12 text-muted"><%= row["campaign"] %></span>
+              <% else %>
+                直接 / 未知
+              <% end %>
+            </td>
+            <% VideoAttributionReport::METRICS.each do |metric| %>
+              <td class="px-4 py-3 text-right text-ink"><%= row.fetch(metric) %></td>
+            <% end %>
+          </tr>
+        <% end %>
+      </tbody>
+      <tfoot class="border-t border-line bg-bg-soft font-medium">
+        <tr>
+          <td class="px-4 py-3">合计</td>
+          <% VideoAttributionReport::METRICS.each do |metric| %>
+            <td class="px-4 py-3 text-right"><%= @report.totals.fetch(metric) %></td>
+          <% end %>
+        </tr>
+      </tfoot>
+    </table>
+  </div>
+<% end %>
+
+<div class="hl-card p-5 mt-6 text-hl-13 text-muted space-y-2">
+  <h2 class="text-hl-15 font-semibold text-ink">如何读这份报表</h2>
+  <p>新建账号：只记录启用后的邮箱注册或 Google / 微信真实新建账号，未验证邮箱也计创建；不含后台建号、历史导入或旧账号登录。标签缺失、不合法或超过 7 天均记作直接 / 未知。</p>
+  <p>AI 成功使用：已确认或同回合合并的有效工具流水（含规则检索）；问答或历史实验是其中真正使用问答/历史实验工具的账号，两者分别按用户去重。单纯安装、失败/释放及未确认流水不计。</p>
+  <p>付款：只计真实已付款且确认时点有效的订单，每列按账号去重。首次已付款可以在 AI 使用之前；“AI 后首次付款”要求第一笔支付时间严格晚于首次 AI 成功使用，“AI 后任意付款”含之后的复购。时间相等不算在后。人民币和美元付款人数分别显示，同一账号可能两列均出现；不合并金额。</p>
+  <p>分子和分母来自同一注册队列，最近注册的账号可能尚未完成后续使用。本站只统计带合法标签的同一现有会话，不能跨设备匹配、证明某视频导致付款，也没有匿名访问量分母。百度 / Clarity 的访问量另行查看，不与此处账号数拼接计算访问转化率。</p>
+</div>

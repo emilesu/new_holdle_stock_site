@@ -3,6 +3,16 @@ class SessionsController < Devise::SessionsController
   before_action :store_return_to_location, only: [:new]
   skip_before_action :redirect_to_onboarding_if_needed, only: [:oauth_failure]
 
+  # Successful login of an existing account consumes the anonymous visit marker.
+  def create
+    super { clear_video_tag }
+  end
+
+  def destroy
+    clear_video_tag
+    super
+  end
+
   def oauth_failure
     session.delete(:after_wechat_auth)
     session.delete(:after_wechat_order_plan)

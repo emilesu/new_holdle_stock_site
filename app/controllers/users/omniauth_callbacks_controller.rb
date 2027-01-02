@@ -64,6 +64,7 @@ class Users::OmniauthCallbacksController < Devise::OmniauthCallbacksController
         profile[:nickname] = wx_nickname if wx_nickname.present? && user.nickname_placeholder?
         profile[:avatar] = wx_avatar if wx_avatar.present?
         sync_wechat_profile(user, credentials: credentials, profile: profile, open_id: open_id, platform: platform)
+        clear_video_tag
         sign_in user
         redirect_after_wechat_auth("微信登录成功", authenticated_user: user)
         return
@@ -88,6 +89,7 @@ class Users::OmniauthCallbacksController < Devise::OmniauthCallbacksController
       profile[:nickname] = wx_nickname if wx_nickname.present? && user.nickname_placeholder?
       profile[:avatar] = wx_avatar if wx_avatar.present?
       sync_wechat_profile(user, credentials: credentials, profile: profile, open_id: open_id, platform: platform)
+      clear_video_tag
       sign_in user
       redirect_after_wechat_auth("微信登录成功，已同步账号信息", authenticated_user: user)
       return
@@ -131,6 +133,12 @@ class Users::OmniauthCallbacksController < Devise::OmniauthCallbacksController
       return
     end
 
+    # Payment authorization is not a public signup attribution path.
+    if session[:after_wechat_auth] == "new_order"
+      clear_video_tag
+    else
+      record_video_signup(user)
+    end
     sign_in user
     Rails.logger.info "[WeChat New] 新建微信账号 id=#{user.id} platform=#{platform} unionid=#{union_id}"
     redirect_after_wechat_auth("微信注册并登录成功", authenticated_user: user, new_user: true)
@@ -294,11 +302,13 @@ class Users::OmniauthCallbacksController < Devise::OmniauthCallbacksController
 
       identity = user.identities.create(provider: "google_oauth2", uid: uid, email: email)
       Rails.logger.info "[OmniAuth Google] new user created id=#{user.id} identity_created=#{identity.persisted?}"
+      record_video_signup(user)
       sign_in user
       redirect_to stored_location_for(:user) || onboarding_path, notice: "Google注册登录成功"
       return
     end
 
+    clear_video_tag
     sign_in user
     redirect_to stored_location_for(:user) || root_path, notice: "Google登录成功"
   end

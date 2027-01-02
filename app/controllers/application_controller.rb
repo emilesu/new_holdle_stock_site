@@ -4,7 +4,9 @@ class ApplicationController < ActionController::Base
     rescue_from Pundit::NotAuthorizedError, with: :user_not_authorized
 
     before_action :set_private_cache_headers
+    before_action :clear_video_tag_for_authenticated_user
     before_action :redirect_to_onboarding_if_needed
+    after_action :capture_public_video_tag
 
     # 全站动态 HTML 共享同一套含账号状态、未读消息、CSRF 的布局。
     # 默认禁止共享缓存；避免新增会员页面遗漏白名单、串账号及错误 302 回放。
@@ -27,6 +29,32 @@ class ApplicationController < ActionController::Base
     end
 
     private
+
+    # First-party signup attribution: authenticated visitors never carry an anonymous tag.
+    def clear_video_tag_for_authenticated_user
+        VideoAttribution.clear(session) if user_signed_in?
+    end
+
+    def capture_public_video_tag
+        # Also clean after authentication (e.g. password reset/confirmation), not just
+        # on the next request: no anonymous tag should remain on an authenticated session.
+        if user_signed_in? || !VideoAttribution.enabled?
+          clear_video_tag
+          return
+        end
+
+        public_article = controller_name == "articles" && action_name == "show" &&
+                         @article&.published? && @article.public?
+        VideoAttribution.capture(request: request, response: response, session: session, public_article: public_article)
+    end
+
+    def record_video_signup(user)
+        VideoAttribution.record_signup(user: user, session: session, signed_in_before: user_signed_in?)
+    end
+
+    def clear_video_tag
+        VideoAttribution.clear(session)
+    end
 
     # OmniAuth 2.x 授权入口默认仅接受 POST（CVE-2015-9284 收紧），服务端 302 重定向是 GET，
     # 直跳 authorize_path 必然 RoutingError 404。统一用「自动提交的 POST 表单页」发起授权，
