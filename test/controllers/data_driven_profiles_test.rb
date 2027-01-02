@@ -91,7 +91,7 @@ class DataDrivenProfilesTest < ActionDispatch::IntegrationTest
     assert_includes response.body,'2025-09-30'
     assert_includes response.body,'自然年 2024'
     assert_includes response.body,'币种未核实，不展示金额'
-    assert_includes response.body,'当前不符合基本企业质量要求'
+    assert_includes response.body,'目前未达到HOLDLE的基本质量要求'
     refute_includes response.body,'亿 USD'
     assert_select '[data-quality-step]',count:5
     refute_includes response.body[/data-archive-layout=.*?id="original-archive"/m].to_s, '扣非ROE'
@@ -99,11 +99,42 @@ class DataDrivenProfilesTest < ActionDispatch::IntegrationTest
   test 'low ROE even if continuously improving remains insufficient; intermediate values cautious' do
     sign_in @member
     (2021..2025).each { |y| FinancialIndicator.where(stock:@stock,report_date:"#{y}-12-31").update_all(roe_avg:y-2020) }
-    get "/archive/#{@stock.symbol}"; assert_includes response.body,'当前经营回报未达基本企业质量要求'; assert_includes response.body,'连续5期ROE持续提高'
-    {10=>'慎碰',14.99=>'慎碰',15=>'继续观察',17.99=>'继续观察',35=>'需查明'}.each do |value,expectation|
+    get "/archive/#{@stock.symbol}"; assert_includes response.body,'目前未达到HOLDLE的基本质量要求'; assert_includes response.body,'逐年提高到'
+    {10=>'谨慎考察',14.99=>'谨慎考察',15=>'尚可',17.99=>'尚可',18=>'接近理想水平',20=>'较好',35=>'突出'}.each do |value,expectation|
       FinancialIndicator.where(stock:@stock,report_date:'2025-12-31').update_all(roe_avg:value)
       get "/archive/#{@stock.symbol}"; assert_includes response.body,expectation
     end
+  end
+
+  test 'loss, cash trend and low margins present real findings without inventing business model' do
+    sign_in @member
+    FinancialIndicator.where(stock:@stock,report_date:'2025-12-31').update_all(roe_avg:25,gross_margin:5)
+    IncomeStatement.where(stock:@stock,report_date:'2025-12-31').update_all(total_revenue:1000,net_income_to_shareholders:50)
+    CashFlow.where(stock:@stock,report_date:'2025-12-31').update_all(operating_cash_flow:-25)
+    get "/archive/#{@stock.symbol}"
+    assert_response :success
+    assert_includes response.body,'股东利润空间较薄'
+    assert_includes response.body,'每100元营业收入，约有5元成为归母净利润'
+    assert_includes response.body,'有利润，经营现金流却为负'
+    assert_includes response.body,'约50元经营现金净流出'
+    refute_includes response.body,'薄利多销'
+    refute_includes response.body,'回款慢'
+    IncomeStatement.where(stock:@stock,report_date:'2025-12-31').update_all(net_income_to_shareholders:-100)
+    get "/archive/#{@stock.symbol}"
+    assert_includes response.body,'本期归母净利润为负'
+    assert_includes response.body,'约10元归母亏损'
+    assert_includes response.body,'净现比不适用'
+    refute_includes response.body,'有利润，经营现金流却为负'
+  end
+
+  test 'negative ROE alone does not label a profitable company a loss' do
+    sign_in @member
+    FinancialIndicator.where(stock:@stock,report_date:'2025-12-31').update_all(roe_avg:-2)
+    get "/archive/#{@stock.symbol}"
+    assert_includes response.body,'资本回报为负'
+    assert_includes response.body,'约有20元成为归母净利润'
+    refute_includes response.body,'本期归母净利润为负'
+    refute_includes response.body,'本期处于亏损'
   end
 
   test 'known classification only, financial and ambiguous industry remain old' do

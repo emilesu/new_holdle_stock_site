@@ -10,7 +10,7 @@ class QualityArchiveDashboard
   FINANCIAL = /银行|保险|证券|金融|资本市场|资产管理|信贷|信用服务|寿险|财险|信托|期货|基金|交易所|按揭|融资|壳公司|Shell Companies|Financial|Bank|Insurance|Brokerage|Asset Management|Capital Markets|Credit|Mortgage|REIT/i
   UNKNOWN = /未知|未分类|其他\z|\A其他\z|\AUnknown\z|\AN\/A\z|\ANone\z|\A-+\z/i
   COLORS = %w[#416850 #9d784c #708b9a].freeze
-  attr_reader :facts, :rows, :calendar, :observation, :business, :industry, :cards, :summary, :risk, :hero, :profile
+  attr_reader :facts, :rows, :calendar, :observation, :business, :industry, :cards, :summary, :risk, :hero, :profile, :focus_note
 
   def self.build(stock:, profile:, content:, registry: ArchiveReviewedObservationRegistry.new)
     return nil unless profile&.period&.match?(/\A\d{4}年报\z/) && content && nonfinancial_classification?(stock)
@@ -67,15 +67,17 @@ class QualityArchiveDashboard
     @hero = facts[:market] == 'US' ? [:roe, :unlevered_roe, :asset_liab_ratio] : [:roe, :deducted_roe_weighted, :asset_liab_ratio]
     @cards = build_cards
     @summary = @cards.first[:note]
-    @risk = if @observation
-      @observation['title']
-    elsif number(current(:roe)) && number(current(:roe)) < 10
-      '资本回报是当前短板'
-    elsif facts[:market] != 'US' && comparable(:roe, :deducted_roe_weighted) && number(current(:roe)) > number(current(:deducted_roe_weighted))
-      '留意报表回报与扣非回报差异'
+    focus = if number(current(:parent_net_margin))&.negative?
+      @cards[1]
+    elsif number(current(:cash_flow_ratio)) && number(current(:cash_flow_ratio)) < 1
+      @cards[2]
+    elsif number(current(:parent_net_margin))
+      @cards[1]
     else
-      '结合现金创造与财务结构考察'
+      @cards[3]
     end
+    @risk = @observation ? @observation['title'] : focus[:title]
+    @focus_note = focus[:note]
   end
 
   def current(key)
@@ -238,66 +240,206 @@ class QualityArchiveDashboard
     chunks
   end
 
+  def prior(key)
+    number(history_rows[-2]&.dig(:fields, key))
+  end
+
+  def pct(value)
+    "#{format_number(value)}%"
+  end
+
+  def simple(value)
+    rounded = value.round(0).to_i
+    rounded.zero? && !value.zero? ? format_number(value) : rounded.to_s
+  end
+
+  def change_word(value, previous)
+    value > previous ? '上升' : value < previous ? '回落' : '持平'
+  end
+
   def build_cards
-    roe = number(current(:roe)); deducted = @roe_keys.include?(:deducted_roe_weighted) ? number(current(:deducted_roe_weighted)) : nil; net_margin = number(current(:parent_net_margin)); gross = number(current(:gross_margin)); cash = number(current(:cash_flow_ratio)); debt = number(current(:asset_liab_ratio)); profit = number(current(:net_income)); ocf = number(current(:operating_cash_flow)); old_debt = number(history_rows[-2]&.dig(:fields,:asset_liab_ratio)); payout = number(current(:payout_ratio));
+    roe = number(current(:roe))
+    deducted = @roe_keys.include?(:deducted_roe_weighted) ? number(current(:deducted_roe_weighted)) : nil
+    net_margin = number(current(:parent_net_margin))
+    gross = number(current(:gross_margin))
+    cash = number(current(:cash_flow_ratio))
+    cash_assets = number(current(:cash_to_assets_ratio))
+    debt = number(current(:asset_liab_ratio))
+    profit = number(current(:net_income))
+    ocf = number(current(:operating_cash_flow))
+    old_debt = prior(:asset_liab_ratio)
+    old_cash_assets = prior(:cash_to_assets_ratio)
+    old_cash = prior(:cash_flow_ratio)
+    old_gross = prior(:gross_margin)
+    old_net_margin = prior(:parent_net_margin)
+    old_roe = prior(:roe)
+    payout = number(current(:payout_ratio))
+    dps = number(current(:dps))
+    revenue = number(current(:revenue))
+    # Revenue sign matters for a "per 100 revenue" reading. Never narrate a
+    # negative denominator as sales, and prefer actual verified profit sign.
+    net_margin = nil if revenue && revenue <= 0
+    loss = profit.nil? ? net_margin&.negative? : profit.negative?
+    nonpositive_profit = loss || profit&.zero? ||
+      (cash.nil? && current(:cash_flow_ratio)&.dig(:reason).to_s.match?(/净利润.*(?:小于|等于|不大于|≤|非正|为负)/))
+    money_unit = facts[:market] == 'CN' ? '元' : '单位'
     roe_values = historical(:roe).map { |r| number(r) }
-    negatives = roe_values.compact.count(&:negative?)
     all_negative = roe_values.none?(&:nil?) && roe_values.all?(&:negative?)
-    improving = roe_values.none?(&:nil?) && roe_values.each_cons(2).all? { |a,b| b>a }
-    old_gross = number(history_rows[-2]&.dig(:fields,:gross_margin))
-    roe_note = if roe.nil?
-      '同报告期资本回报数据不足，暂不作确定性判断。'
-    elsif roe <= 0
-      "#{all_negative ? '连续5个年报ROE为负；' : negatives > 1 ? "已提供#{roe_values.compact.size}期中#{negatives}期ROE为负；" : ''}本期资本回报不大于零，当前不符合基本企业质量要求。"
+    improving = roe_values.none?(&:nil?) && roe_values.each_cons(2).all? { |a,b| b > a }
+    roe_title = if roe.nil?
+      '资本回报数据暂缺'
+    elsif roe < 0
+      all_negative ? '资本回报连续五年为负' : '资本回报为负'
+    elsif roe.zero?
+      '资本回报率为零'
     elsif roe < 10
-      '当前经营回报未达基本企业质量要求。'
+      '资本回报低于基本要求'
     elsif roe < 15
-      '本期ROE在10%至15%之间，慎碰。'
+      '资本回报不够理想'
+    elsif improving
+      '资本回报越来越强'
+    elsif old_roe && roe > old_roe
+      '资本回报较上年改善'
     elsif roe < 18
-      '本期ROE在15%至18%之间，继续观察。'
-    elsif roe >= 35
-      '本期ROE较高，需查明经营利润、资本结构等原因。'
+      '资本回报尚可'
+    elsif roe < 20
+      '资本回报接近理想水平'
+    elsif roe < 35
+      '资本回报表现较好'
     else
-      '本期资本回报值得进一步研究。'
+      '资本回报表现突出'
     end
-    roe_note += '连续5期ROE持续提高，但仍按本期水平判断。' if improving
-    roe_note += '报表ROE高于扣非ROE，结合扣非口径理解经常性回报；差额原因须回到真实报告证据。' if deducted && roe && roe > deducted
-    roe_note += '无杠杆ROE仅供综合参考。'
-    roe_note += number(current(:roe_weighted)) ? '本期采用报表加权平均ROE，不以期末权益代替加权分母。' : "本期ROE口径：#{current(:roe)&.dig(:caliber) || '未提供'}。"
-    roe_title = roe.nil? ? '资本回报数据不足' : (roe < 10 ? '资本回报未达到基本要求' : roe < 15 ? '经营回报仍须慎碰' : roe < 18 ? '继续观察资本回报' : roe >= 35 ? '查明高资本回报来源' : deducted && roe > deducted ? '区分报表回报与扣非回报' : '关注实际经营回报')
-    profit_note = if net_margin&.negative?
-      '本期归母净利率为负，营业收入并未最终兑现为股东利润。'
-    elsif gross && net_margin
-      trend = old_gross ? (gross > old_gross ? '毛利率较上一报告年提高。' : gross < old_gross ? '毛利率较上一报告年回落。' : '毛利率较上一报告年持平。') : ''
-      trend + '归母净利率同时受费用及非经营因素影响；结合真实利润来源判断。'
-    else '盈利指标不完整，保留缺项。' end
-    cash_note = if profit && profit <= 0
-      "本期归母净利润不大于零，净现比不适用。#{ocf&.positive? ? '经营活动现金流为正不等于主营恢复盈利。' : ''}"
-    elsif cash && cash < 1
-      '经营现金流低于同期归母净利润；须结合利润来源与现金变动，不能由净现比单独判断回款速度。'
-    elsif cash
-      '经营现金流覆盖同期归母净利润，结合现金储备与资金用途继续考察。'
-    else '现金流与利润口径不完整或不可比，暂不推断。' end
-    debt_note = if debt && old_debt
-      trend = debt < old_debt ? '回落' : debt > old_debt ? '上升' : '持平'
-      "资产负债率较上一真实年度#{trend}，实际偿债压力仍需结合现金、债务期限和经营现金流。"
-    else '缺少可比较的负债数据；实际偿债压力仍须结合现金和债务期限。' end
-    payout_note = "#{calendar_period_label}的分红独立按已实施事件统计，派息率只用同自然年、同币种正EPS；与本报告期经营利润分别判断。"
-    payout_note += '本报告期亏损限制股东回报。' if profit && profit <= 0
-    if payout
-      payout_note += '结合经常性盈利和再投入回报理解。'
-      if calendar.last[:eps_report_date] == facts[:report_date] && number(current(:non_recurring_net))&.positive?
-        payout_note += '同年报表利润含非经常性净额，EPS分母可能受其影响。'
+    roe_note = if roe.nil?
+      '本期缺少可用的资本回报数据。'
+    else
+      base = if improving
+        "过去五个年报的ROE从#{pct(roe_values.first)}逐年提高到#{pct(roe)}。"
+      elsif old_roe && roe >= 15 && roe > old_roe
+        "ROE由上年的#{pct(old_roe)}提高到#{pct(roe)}。"
+      else
+        "本期ROE为#{pct(roe)}。"
       end
-    else
-      payout_note += field_reason(current(:payout_ratio)).to_s.include?('EPS币种') ? '派息率缺项：EPS币种未核实或与交易币种不同。' : '派息率缺项，缺记录不代表零分红。'
+      if roe < 10
+        base += '目前未达到HOLDLE的基本质量要求。'
+      elsif roe < 15
+        base += '按HOLDLE方法，这个水平应谨慎考察。'
+      elsif improving || (old_roe && roe > old_roe)
+        level = roe < 18 ? '尚可' : roe < 20 ? '接近理想水平' : roe < 35 ? '较好' : '突出'
+        base += "目前资本回报#{level}。"
+      end
+      base
     end
+    if deducted
+      comparison = prior(:deducted_roe_weighted)
+      roe_note += "扣除非经常性损益后的ROE为#{pct(deducted)}#{comparison ? "（上年#{pct(comparison)}）" : ''}。"
+    end
+
+    profit_title = if loss
+      '本期归母净利润为负'
+    elsif net_margin&.zero?
+      '本期归母净利率为零'
+    elsif gross && net_margin && gross >= 30 && net_margin >= 10
+      old_gross && old_net_margin && gross > old_gross && net_margin > old_net_margin ? '利润空间进一步提升' : '利润空间较好'
+    elsif net_margin && net_margin >= 10
+      '股东利润率较好'
+    elsif net_margin
+      '股东利润空间较薄'
+    elsif gross
+      '产品本身的利润空间'
+    else
+      '获利数据暂缺'
+    end
+    profit_note = []
+    if net_margin
+      amount = simple(net_margin.abs)
+      profit_note << if net_margin.negative?
+        "每100#{money_unit}营业收入，最终对应约#{amount}#{money_unit}归母亏损。"
+      elsif net_margin.zero?
+        '本期归母净利率为0%。'
+      else
+        "每100#{money_unit}营业收入，约有#{amount}#{money_unit}成为归母净利润。"
+      end
+    elsif profit&.negative?
+      profit_note << '本期归母净利润为负。'
+    end
+    if gross
+      profit_note << (old_gross ? "毛利率为#{pct(gross)}，较上年的#{pct(old_gross)}#{change_word(gross,old_gross)}。" : "扣除营业成本后的毛利率为#{pct(gross)}。")
+    end
+    profit_note << '本期利润率数据暂缺。' if profit_note.empty?
+
+    cash_title = if nonpositive_profit
+      loss ? '亏损期间仍需观察现金流' : '本期没有正利润可比较现金流'
+    elsif cash&.negative?
+      '有利润，经营现金流却为负'
+    elsif cash && cash < 1
+      old_cash && old_cash < 1 && old_cash >= 0 ? '近两年现金流低于利润' : '现金流低于利润'
+    elsif cash
+      '利润有现金流支撑'
+    elsif cash_assets
+      '现金储备有数据，现金流暂缺'
+    else
+      '现金数据暂缺'
+    end
+    cash_note = []
+    if cash_assets
+      cash_note << "现金占总资产#{pct(cash_assets)}#{old_cash_assets ? "，较上年的#{pct(old_cash_assets)}#{change_word(cash_assets,old_cash_assets)}" : ''}。"
+    end
+    cash_note << if nonpositive_profit
+      "本期#{loss ? '处于亏损' : '未产生正的归母净利润'}，净现比不适用#{ocf&.positive? ? '；经营活动仍产生了正的现金流' : ''}。"
+    elsif cash
+      amount = simple(cash.abs * 100)
+      prior_text = old_cash ? "（上年每100#{money_unit}利润对应#{simple(old_cash * 100)}#{money_unit}经营现金流净额）" : ''
+      cash.negative? ? "每100#{money_unit}归母净利润，对应约#{amount}#{money_unit}经营现金净流出#{prior_text}。" : "每100#{money_unit}归母净利润，对应约#{amount}#{money_unit}经营现金流净额#{prior_text}。"
+    else
+      '本期利润与经营现金流的比较数据暂缺。'
+    end
+
+    improving_structure = debt && old_debt && debt < old_debt && cash_assets && old_cash_assets && cash_assets > old_cash_assets
+    debt_title = if debt.nil?
+      '负债数据暂缺'
+    elsif improving_structure
+      '负债占比下降，现金占比增加'
+    elsif old_debt
+      "负债占比#{change_word(debt,old_debt)}"
+    else
+      "每100#{money_unit}资产对应约#{simple(debt)}#{money_unit}负债"
+    end
+    debt_note = if debt
+      sentence = "每100#{money_unit}资产对应约#{simple(debt)}#{money_unit}负债"
+      if old_debt
+        difference = debt - old_debt
+        sentence += "，较上年#{pct(old_debt)}#{change_word(debt,old_debt)}"
+        sentence += "#{format_number(difference.abs)}个百分点" unless difference.zero?
+      end
+      sentence += '。'
+      sentence += "现金占总资产从#{pct(old_cash_assets)}提高至#{pct(cash_assets)}，账面财务结构有所改善。" if improving_structure
+      sentence
+    else
+      '本期资产负债率数据暂缺。'
+    end
+    dps_values = historical(:dps).map { |f| number(f) }
+    dps_fields = historical(:dps)
+    dps_growing = dps_values.size == 5 && dps_values.none?(&:nil?) &&
+      calendar.map { |row| row[:year].to_i }.each_cons(2).all? { |a,b| b == a + 1 } &&
+      dps_fields.map { |f| f[:currency] }.uniq == [current(:dps)&.dig(:currency)] &&
+      dps_values.each_cons(2).all? { |a,b| b > a }
+    dps_display = display_number(current(:dps))
+    dps_prose = dps_display.sub(' CNY/股', '元').sub(' USD/股','美元').sub(' HKD/股','港元')
+    payout_title = if dps && dps.positive? && dps_display != '—'
+      dps_growing ? '近五个自然年每股分红逐年增加' : '本自然年有现金分红'
+    elsif dps && dps.zero? && dps_display != '—'
+      '本自然年每股分红为零'
+    else
+      '本自然年分红数据暂缺'
+    end
+    payout_note = dps && dps_display != '—' ? "#{calendar_period_label}，每股现金分红为#{dps_prose}。" : '暂缺可展示的自然年分红金额。'
+    payout_note += "这一自然年的派息率为#{pct(payout)}。" if payout
     [
       {topic:'ROE与资本回报', title:roe_title,note:roe_note, metrics:@roe_keys,chart_keys:@roe_keys,reference:15,reference_label:'15% 审慎参考'},
-      {topic:'获利水平',title:net_margin&.negative? ? '收入未兑现为股东利润' : '结合实际生意看利润率',note:profit_note,metrics:[:gross_margin,:parent_net_margin],chart_keys:[:gross_margin,:parent_net_margin]},
-      {topic:'现金量与现金流',title:'现金创造与利润分开看',note:cash_note,metrics:[:cash_to_assets_ratio,:cash_flow_ratio,:operating_cash_flow,:net_income],chart_keys:cash.nil? ? [:cash_to_assets_ratio] : [:cash_flow_ratio],reference:cash.nil? ? nil : 1,reference_label:'现金流与利润相等'},
-      {topic:'财务结构',title:'考察负债与流动性',note:debt_note,metrics:[:asset_liab_ratio],chart_keys:[:asset_liab_ratio]},
-      {topic:'分红与成长',title:profit && profit <= 0 ? '亏损限制股东回报' : '分红与再投入回报',note:payout_note,metrics:[:payout_ratio,:dps],chart_keys:[:payout_ratio],dividend:true}
+      {topic:'获利水平',title:profit_title,note:profit_note.join,metrics:[:gross_margin,:parent_net_margin],chart_keys:[:gross_margin,:parent_net_margin]},
+      {topic:'现金量与现金流',title:cash_title,note:cash_note.join,metrics:[:cash_to_assets_ratio,:cash_flow_ratio,:operating_cash_flow,:net_income],chart_keys:cash.nil? ? [:cash_to_assets_ratio] : [:cash_flow_ratio],reference:cash.nil? ? nil : 1,reference_label:'现金流与利润相等'},
+      {topic:'财务结构',title:debt_title,note:debt_note,metrics:[:asset_liab_ratio],chart_keys:[:asset_liab_ratio]},
+      {topic:'分红与成长',title:payout_title,note:payout_note,metrics:[:payout_ratio,:dps],chart_keys:[:payout_ratio],dividend:true}
     ]
   end
 end
