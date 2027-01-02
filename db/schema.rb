@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[7.1].define(version: 2027_01_02_094000) do
+ActiveRecord::Schema[7.1].define(version: 2027_01_02_123000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "plpgsql"
 
@@ -132,6 +132,7 @@ ActiveRecord::Schema[7.1].define(version: 2027_01_02_094000) do
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
     t.string "period_type", default: "annual", null: false, comment: "期次类型（annual/q1/h1/q3，累计口径）"
+    t.string "currency", comment: "已核验的报告现金流科目币种"
     t.index ["financial_report_id", "report_date"], name: "idx_cash_flows_report_date"
     t.index ["financial_report_id"], name: "index_cash_flows_on_financial_report_id"
     t.index ["stock_id", "period_type", "report_date"], name: "idx_cash_flows_stock_period_date"
@@ -253,6 +254,7 @@ ActiveRecord::Schema[7.1].define(version: 2027_01_02_094000) do
     t.decimal "eps_diluted", precision: 20, scale: 2, comment: "稀释每股收益（源EPSXS）"
     t.decimal "unlevered_roe", precision: 20, scale: 2, comment: "无杠杆ROE%（口径B：归母净利TTM+税后净财务费用 ÷ 归母净资产+有息负债）"
     t.integer "unlevered_roe_flag", comment: "无杠杆ROE状态（0正常/1未披露/2净资产≤0/3金融股；NULL=未计算）"
+    t.string "currency", comment: "已核验的基本每股收益币种"
     t.index ["financial_report_id", "report_date"], name: "idx_fin_indicators_report_date"
     t.index ["financial_report_id"], name: "index_financial_indicators_on_financial_report_id"
     t.index ["report_date"], name: "idx_fi_annual_report_date", where: "((period_type)::text = 'annual'::text)"
@@ -273,6 +275,7 @@ ActiveRecord::Schema[7.1].define(version: 2027_01_02_094000) do
     t.integer "retry_count", default: 0, comment: "重试次数"
     t.datetime "last_crawled_at", comment: "最后爬取时间"
     t.string "period_type", default: "annual", null: false, comment: "期次类型（annual/q1/h1/q3，累计口径）"
+    t.jsonb "currency_evidence", comment: "美股独立币种核验来源、金额指纹与复核状态"
     t.index ["market"], name: "index_financial_reports_on_market"
     t.index ["stock_id", "period_type", "report_date"], name: "idx_financial_reports_stock_period_date"
     t.index ["stock_id", "report_date", "report_type"], name: "idx_on_stock_id_report_date_report_type_c30446abbc", unique: true
