@@ -72,8 +72,25 @@ class AnnualDividendMetricsService
 
   def payout_missing_reason(indicator)
     return "当年年报尚未披露或入库" unless indicator
-    currency = indicator.financial_report.currency.to_s.strip.upcase
-    return "年报币种与股票交易币种不同，未换算" if currency.present? && currency != @currency
+    report = indicator.financial_report
+    report_currency = report.currency.to_s.strip.upcase
+    if @stock.market == "US"
+      evidence = DataSources::UsFinancialCurrencyEvidence.new(report)
+      # Old US records with all metadata absent retain the established unknown
+      # currency convention. Once evidence or a raw currency exists, invalid or
+      # refreshed-unverified values cannot silently fall back to that convention.
+      if evidence.metadata_present?
+        eps_state = evidence.status(:eps)
+        return "美股基本EPS币种未核验或已失效，待人工复核" unless eps_state[:state] == "verified"
+        eps_currency = eps_state[:currency]
+        if report_currency.present? && report_currency != eps_currency
+          return "年报与基本EPS币种明确不同，未换算"
+        end
+        return "基本EPS币种与股票交易币种不同，未换算" if eps_currency != @currency
+      end
+    elsif report_currency.present? && report_currency != @currency
+      return "年报币种与股票交易币种不同，未换算"
+    end
     return "当年年报基本每股收益未披露或缺失" if indicator.basic_eps.nil?
     return "当年年报基本每股收益不大于0" unless indicator.basic_eps.positive?
 

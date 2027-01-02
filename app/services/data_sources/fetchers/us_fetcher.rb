@@ -102,6 +102,10 @@ module DataSources
       PERIOD_TYPE_BY_LABEL = { "一季报" => "q1", "中报" => "h1", "三季报" => "q3" }.freeze
 
       def fetch_all(stock)
+        @currency_metadata_rows = nil
+        @currency_identity_rows = nil
+        @currency_new_report_ids = nil
+        @currency_source_enabled = DataSources::UsFinancialCurrencyMetadataService.enabled?
         symbol = stock.symbol
         market = stock.market
 
@@ -128,6 +132,18 @@ module DataSources
         annual_count = periods.count { |p| p[:period_type] == "annual" }
         puts "  获取到 #{periods.size} 个报告期次（其中年报 #{annual_count} 期）"
 
+        DataSources::UsFinancialCurrencyMetadataService.begin_refresh(
+          stock: stock, periods: periods, source_enabled: @currency_source_enabled
+        )
+
+        if @currency_source_enabled
+          @currency_metadata_rows = {}
+          @currency_new_report_ids = Set.new
+          # All pre-existing report dates, even if legacy type/association was
+          # wrong, are explicitly excluded from live metadata filling.
+          @currency_existing_dates = existing_period_pairs(stock, market).map(&:last).to_set
+          @currency_existing_dates.merge(FinancialReport.where(stock_id: stock.id, market: market).pluck(:report_date))
+        end
         results = []
         results << fetch_and_save_report(stock, secucode, market, "RPT_USF10_FN_INCOME",
                                          IncomeStatement, INCOME_MAPPING, periods, "利润表")
@@ -137,6 +153,31 @@ module DataSources
         results << fetch_and_save_report(stock, secucode, market, "RPT_USSK_FN_CASHFLOW",
                                          CashFlow, CASHFLOW_MAPPING, periods, "现金流量表")
         results << fetch_and_save_indicator(stock, secucode, market, periods)
+
+        # Metadata-only, separately enabled. Existing periods can only retain
+        # or quarantine earlier evidence; they are never filled as a side effect
+        # of the ordinary full-history fetch.
+        begin
+          if @currency_metadata_rows && results.all? { |result| %i[success skipped].include?(result[:status]) }
+            metadata = DataSources::UsFinancialCurrencyMetadataService.apply_after_live_fetch(
+              stock: stock, secucode: secucode, identity_rows: @currency_identity_rows,
+              source_rows: @currency_metadata_rows, periods: periods, new_report_ids: @currency_new_report_ids
+            )
+            Rails.logger.info "[UsFetcher] #{stock.symbol} 币种元数据 #{metadata[:status]} 更新 #{metadata[:updated]}"
+          else
+            reason = @currency_source_enabled ? "本次完整来源核验失败" : "常规财务刷新未启用币种核验"
+            DataSources::UsFinancialCurrencyMetadataService.quarantine_after_unverified_refresh(stock: stock, periods: periods, reason: reason)
+          end
+        rescue => e
+          Rails.logger.warn "[UsFetcher] #{stock.symbol} 币种元数据未写入: #{e.class}"
+          DataSources::UsFinancialCurrencyMetadataService.quarantine_after_unverified_refresh(
+            stock: stock, periods: periods, reason: "本次来源核验异常"
+          )
+        ensure
+          @currency_metadata_rows = nil
+          @currency_new_report_ids = nil
+          @currency_identity_rows = nil
+        end
 
         success_count = results.count { |r| r[:status] == :success }
         fail_count = results.count { |r| r[:status] == :failed }
@@ -168,6 +209,9 @@ module DataSources
       # （不抓现金流/指标、不清任期次），更新已存在期次后立即重算。
       # 供 rake unlevered_roe:backfill_us 分批调用，避免全量四表重爬。
       def backfill_unlevered_roe(stock)
+        @currency_metadata_rows = nil
+        @currency_new_report_ids = nil
+        @currency_source_enabled = false
         secucode = resolve_secucode(stock.symbol)
         unless secucode
           # 代码解析失败也要用库内已有报表重算，避免指标永远停在 nil
@@ -183,12 +227,16 @@ module DataSources
           return { status: :failed, reason: reason, updated: calc[:updated] }
         end
 
+        DataSources::UsFinancialCurrencyMetadataService.begin_refresh(stock: stock, periods: periods, source_enabled: false)
         results = []
         results << fetch_and_save_report(stock, secucode, stock.market, "RPT_USF10_FN_INCOME",
                                          IncomeStatement, INCOME_MAPPING, periods, "利润表")
         results << fetch_and_save_report(stock, secucode, stock.market, "RPT_USF10_FN_BALANCE",
                                          BalanceSheet, BALANCE_MAPPING, periods, "资产负债表",
                                          sum_mapping: BALANCE_SUM_MAPPING)
+        DataSources::UsFinancialCurrencyMetadataService.quarantine_after_unverified_refresh(
+          stock: stock, periods: periods, reason: "专项财报刷新未核验币种"
+        )
         calc = recompute_unlevered(stock)
         # 计算异常不能被“报表抓取成功”掩盖，否则任务显示 success/updated=0
         if calc[:error].present?
@@ -227,7 +275,19 @@ module DataSources
           data = extract_data_list(response)
         end
 
+        # Retain actual orgprofile identity rows for the metadata path. The
+        # legacy resolver retains its established behavior; metadata rejects
+        # ambiguity or another symbol before considering any currency write.
+        @currency_identity_rows = data if @currency_source_enabled
         data.first&.dig("SECUCODE")
+      end
+
+      def find_or_create_financial_report(stock, **args)
+        report = super
+        if @currency_new_report_ids && report.previously_new_record? && !@currency_existing_dates.include?(report.report_date)
+          @currency_new_report_ids << report.id
+        end
+        report
       end
 
       # 获取美股全部报告期次（年报全量 + 季报近 16 期）
@@ -326,6 +386,23 @@ module DataSources
         end
       end
 
+      def parse_http_response(body, params)
+        if @currency_metadata_rows && DataSources::UsFinancialCurrencyMetadataService::TABLES.include?(params[:reportName])
+          # Keep legacy monetary JSON parsing/saving unchanged. Metadata compares
+          # exact source decimal strings/BigDecimal, never rounded JSON Float.
+          begin
+            @currency_exact_page = {
+              report_name: params[:reportName], page: params[:pageNumber],
+              response: JSON.parse(body, decimal_class: BigDecimal)
+            }
+          rescue => e
+            @currency_exact_page = nil
+            Rails.logger.warn "[UsFetcher] 精确币种来源解析未通过: #{e.class}"
+          end
+        end
+        super
+      end
+
       # 通用三大报表获取与保存
       # 注意：API可能返回同一报表日期同一科目的多条记录（不同合并层面），
       # 通过 dedup 逻辑优先选择年报(FY)合并数据
@@ -335,7 +412,8 @@ module DataSources
                                 sum_mapping: nil)
         params = {
           reportName: report_name,
-          columns: "SECUCODE,REPORT_DATE,REPORT,REPORT_TYPE,STD_ITEM_CODE,AMOUNT,ITEM_NAME",
+          columns: "SECUCODE,REPORT_DATE,REPORT,REPORT_TYPE,STD_ITEM_CODE,AMOUNT,ITEM_NAME" +
+            (@currency_metadata_rows ? ",CURRENCY_ABBR" : ""),
           filter: %((SECUCODE="#{secucode}")),
           pageNumber: 1, pageSize: 5000,
           sortTypes: -1,
@@ -346,14 +424,35 @@ module DataSources
         # 分页拉取（老牌公司历史数据行数可能超过单页上限）
         items = []
         page = 1
+        metadata_pages_complete = false
+        metadata_exact_items = []
+        metadata_expected_pages = nil
+        metadata_reported_count = nil
+        metadata_page_consistent = true
         loop do
           params[:pageNumber] = page
+          @currency_exact_page = nil if @currency_metadata_rows
           response = http_get(BASE_URL, params: params)
           batch = extract_data_list(response)
           break if batch.empty?
 
           items.concat(batch)
           total_pages = response.dig("result", "pages").to_i
+          if @currency_metadata_rows
+            exact = @currency_exact_page
+            exact_batch = exact && exact[:report_name] == report_name && exact[:page] == page ?
+              extract_data_list(exact[:response]) : []
+            metadata_exact_items.concat(exact_batch)
+            metadata_page_consistent &&= exact_batch.length == batch.length
+            metadata_expected_pages ||= total_pages
+            metadata_reported_count ||= response.dig("result", "count")
+            metadata_page_consistent &&= total_pages.positive? && metadata_expected_pages == total_pages &&
+                                        metadata_reported_count == response.dig("result", "count")
+            # A complete but truncated response is not evidence: require the
+            # provider's full count and stable pages for the metadata lane only.
+            metadata_pages_complete = metadata_page_consistent && total_pages == page &&
+                                      metadata_reported_count.to_i == items.length && metadata_reported_count.to_i.positive?
+          end
           break if total_pages <= page
 
           # 超过上限仍说还有下一页 → 页数不可信，作废本次拉取，避免把残缺数据当完整数据写入
@@ -369,6 +468,12 @@ module DataSources
         unless items.any?
           log_progress(stock, statement_name, :failed, "API 无返回数据")
           return { status: :failed }
+        end
+
+        # Never pass a partial page set to metadata (the existing financial lane
+        # continues its established behavior). Raw source rows remain untouched.
+        if @currency_metadata_rows && metadata_pages_complete
+          @currency_metadata_rows[report_name] = metadata_exact_items
         end
 
         # 在代码层面过滤：仅保留保留期次内、且期次口径一致的记录
@@ -610,6 +715,11 @@ module DataSources
           end
         end
 
+        if @currency_metadata_rows.nil?
+          DataSources::UsFinancialCurrencyMetadataService.quarantine_after_unverified_refresh(
+            stock: stock, periods: periods, reason: "Yahoo指标回退未核验本期EPS币种"
+          )
+        end
         status = saved_count > 0 ? :success : (skipped_count > 0 ? :skipped : :failed)
         detail = status == :failed ? "Yahoo 数据与站内年报期次无一匹配" : "#{saved_count} 条（Yahoo 回退）"
         log_progress(stock, "财务指标", status, detail)
@@ -630,6 +740,7 @@ module DataSources
                                     .map { |d| { report_date: d, period_type: "annual" } }
         return false if db_periods.empty?
 
+        DataSources::UsFinancialCurrencyMetadataService.begin_refresh(stock: stock, periods: db_periods, source_enabled: false)
         result = save_yahoo_indicator(stock, "US", db_periods)
         return false unless result[:status] == :success
 

@@ -93,7 +93,7 @@ class AnnualDividendMetricsServiceTest < ActiveSupport::TestCase
     dividend(stock, "2025-06-01", "0.5", "USD")
     dividend(stock, "2026-06-01", "1.07", "USD")
     bar = price(stock, "2026-12-31", "337.33")
-    indicator = annual(stock, "2026-09-30", "9", currency: "USD")
+    indicator = annual(stock, "2026-09-30", "9", currency: nil) # legacy all-empty US metadata
     indicator.update!(dividend_yield: "0.31", payout_ratio: "999")
     travel_to Time.zone.local(2026, 12, 31, 12)
     assert_equal [2025], StockDividendHistoryService.call(stock)[:years]

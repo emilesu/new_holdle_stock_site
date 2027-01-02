@@ -95,7 +95,7 @@ class Api::V1::ArchiveFinancialsV2Test < ActionDispatch::IntegrationTest
   test "非自然财年历史严格按精确报告日期，分红日历独立且不纳入报告期后自然年" do
     stock = create_stock("US", "V2_US_SYNTH")
     (2022..2026).each do |year|
-      create_annual(stock, "#{year}-09-30", disclosed_at: "#{year}-11-20", currency: "USD",
+      create_annual(stock, "#{year}-09-30", disclosed_at: "#{year}-11-20", currency: nil,
         indicator: { roe_avg: 16 + year - 2022, basic_eps: 4 })
       dividend(stock, "#{year}-03-01", 1.2, "USD")
       dividend(stock, "#{year}-12-01", 0.8, "USD")
@@ -119,7 +119,7 @@ class Api::V1::ArchiveFinancialsV2Test < ActionDispatch::IntegrationTest
     assert_equal "50.0", current["fields"]["payout_ratio"]["value"]
     assert_equal "2024-09-30", current["eps_report_date"]
     assert_equal "2024-11-20", current["eps_disclosed_at"]
-    assert_equal "USD", current["eps_report_currency"]
+    assert_nil current["eps_report_currency"] # legacy all-empty US metadata remains unknown
     assert_nil calendar["years"][1]["fields"]["payout_ratio"]["value"]
     assert_nil calendar["years"][1]["eps_report_date"]
     assert_nil calendar["years"].last["fields"]["dps"]["value"]

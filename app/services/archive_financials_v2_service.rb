@@ -90,7 +90,18 @@ class ArchiveFinancialsV2Service
     }.max_by(&:id)
   end
 
+  def us_currency_evidence(report)
+    @us_currency_evidence ||= {}
+    @us_currency_evidence[report.id] ||= DataSources::UsFinancialCurrencyEvidence.new(report)
+  end
+
+  def currency_status(report, row = nil)
+    return nil unless @stock.market == "US"
+    us_currency_evidence(report).status_for(row)
+  end
+
   def currency_for(report, row = nil)
+    return currency_status(report, row)[:currency] if @stock.market == "US"
     raw(row, :currency).to_s.strip.upcase.presence || report.currency.to_s.strip.upcase.presence
   end
 
@@ -111,8 +122,17 @@ class ArchiveFinancialsV2Service
   end
 
   def amount(row, attr, report, caliber, unit: "currency")
-    fact(raw(row, attr), unit: unit, currency: currency_for(report, row),
-         caliber: caliber, source: row&.class&.table_name)
+    # FinancialIndicator.currency is EPS-specific, not a currency assertion
+    # about aggregate profit fields sourced from the indicator table.
+    currency_row = row.is_a?(FinancialIndicator) && unit != "currency_per_share" ? nil : row
+    result = fact(raw(row, attr), unit: unit, currency: currency_for(report, currency_row),
+                  caliber: caliber, source: row&.class&.table_name)
+    status = currency_status(report, currency_row)
+    if status && status[:state] == "unverified"
+      result[:currency_state] = status[:state]
+      result[:currency_reason] = status[:reason]
+    end
+    result
   end
 
   def stored(indicator, attr, caliber)
@@ -128,7 +148,15 @@ class ArchiveFinancialsV2Service
     rows.compact.map { |row| currency_for(report, row) }.append(currency_for(report)).compact.uniq.length > 1
   end
 
+  def currencies_unverified?(report, *rows)
+    return false unless @stock.market == "US"
+    rows.compact.any? { |row| currency_status(report, row)[:state] == "unverified" }
+  end
+
   def site_ratio(report, *rows, unit:, caliber:, reason: nil)
+    if currencies_unverified?(report, *rows)
+      return derived(nil, unit: unit, caliber: caliber, reason: "美股来源币种核验失效，待人工复核")
+    end
     if currencies_conflict?(report, *rows)
       return derived(nil, unit: unit, caliber: caliber, reason: "同报告科目币种明确不一致，未换算")
     end
@@ -144,7 +172,10 @@ class ArchiveFinancialsV2Service
     profit = income&.net_income_to_shareholders
     deducted = indicator.deducted_net_profit
     profit_fact = amount(income, :net_income_to_shareholders, report, "归属于上市公司股东的净利润")
-    non_recurring = if currencies_conflict?(report, income)
+    non_recurring = if currencies_unverified?(report, income)
+      fact(nil, unit: "currency", currency: nil, caliber: "归母净利−扣非归母净利",
+           source: "derived_site", reason: "美股来源币种核验失效，待人工复核")
+    elsif currencies_conflict?(report, income)
       fact(nil, unit: "currency", currency: nil, caliber: "归母净利−扣非归母净利",
            source: "derived_site", reason: "利润科目与年报币种明确不一致，未换算")
     else
@@ -205,7 +236,7 @@ class ArchiveFinancialsV2Service
       current_liabilities: amount(balance, :current_liabilities, report, "流动负债"),
       eps_basic: amount(indicator, :basic_eps, report, "基本每股收益", unit: "currency_per_share")
     }
-    {
+    payload = {
       period: @stock.period_label("annual", indicator.report_date),
       report_date: indicator.report_date.iso8601,
       disclosed_at: indicator.disclosed_at&.iso8601,
@@ -213,6 +244,12 @@ class ArchiveFinancialsV2Service
       fiscal_year_end_is_calendar_year_end: indicator.report_date.month == 12 && indicator.report_date.day == 31,
       fields: fields
     }
+    status = currency_status(report)
+    if status && status[:state] == "unverified"
+      payload[:report_currency_state] = status[:state]
+      payload[:report_currency_reason] = status[:reason]
+    end
+    payload
   end
 
   def net_cash_missing_reason(income, cash)
@@ -236,6 +273,9 @@ class ArchiveFinancialsV2Service
     current_parent = @stock.parent_equity_value(balance)
     current_equity = current_parent || balance.total_equity
     return derived(nil, unit: "percent", caliber: caliber, reason: "净资产缺失或不大于0，回退ROE不适用") unless current_equity&.positive?
+    if currencies_unverified?(report, income, balance)
+      return derived(nil, unit: "percent", caliber: caliber, reason: "美股来源币种核验失效，待人工复核")
+    end
     if currencies_conflict?(report, income, balance)
       return derived(nil, unit: "percent", caliber: caliber, reason: "同报告科目币种明确不一致，未换算")
     end
@@ -246,6 +286,7 @@ class ArchiveFinancialsV2Service
     prior_equity = current_parent ? @stock.parent_equity_value(prior_balance) : prior_balance&.total_equity
     current_currency = currency_for(report, balance)
     prior_currency = prior_balance && currency_for(prior.financial_report, prior_balance)
+    prior_equity = nil if prior_balance && currencies_unverified?(prior.financial_report, prior_balance)
     prior_equity = nil if current_currency && prior_currency && current_currency != prior_currency
     prior_equity = nil if prior_equity&.zero?
     denominator = prior_equity ? (current_equity + prior_equity) / 2 : current_equity
@@ -282,6 +323,7 @@ class ArchiveFinancialsV2Service
         eps_report_date: indicator&.report_date&.iso8601,
         eps_disclosed_at: indicator&.disclosed_at&.iso8601,
         eps_report_currency: report && currency_for(report),
+        eps_currency: report && currency_for(report, indicator),
         recorded_events: row[:recorded_events],
         fields: {
           dps: fact(row[:dps], unit: "currency_per_share", currency: trade_currency, caliber: "自然年已实施、同交易币种已解析每股现金分红；不换汇", source: "stock_dividends", reason: row[:dps].nil? ? row[:yield_reason] : nil),

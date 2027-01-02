@@ -39,7 +39,7 @@ module DataSources
         begin
           conn = Faraday.new(request: { timeout: TIMEOUT, open_timeout: TIMEOUT })
           response = conn.get(url, params, EASTMONEY_HEADERS.merge(headers))
-          return JSON.parse(response.body) if response.success?
+          return parse_http_response(response.body, params) if response.success?
           Rails.logger.warn "[#{self.class}] HTTP #{response.status}: #{url}"
           nil
         rescue Faraday::TimeoutError, Faraday::ConnectionFailed => e
@@ -56,6 +56,12 @@ module DataSources
           Rails.logger.error "[#{self.class}] 请求异常: #{e.message}"
           nil
         end
+      end
+
+      # Keep the established numeric parser for all financial values; the US
+      # metadata capture override may additionally inspect exact source decimals.
+      def parse_http_response(body, _params)
+        JSON.parse(body)
       end
 
       # 获取或创建 FinancialReport 主记录
