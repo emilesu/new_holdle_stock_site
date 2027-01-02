@@ -26,7 +26,7 @@
       <% end %>
     </div>
   </article>
-  <div class="qda-section-head"><h2>它是一门什么生意？</h2><small>原档案内容 · <%= @profile.period %> · 原截止 <%= @content.meta["data_cutoff"].presence || "未记录" %> · 已发布<% if @profile.published_at %>于 <%= @profile.published_at.to_date.iso8601 %><% end %></small></div>
+  <div class="qda-section-head"><h2>它是一门什么生意？</h2><small>原档案内容 · 原档案报告期 <%= @profile.period %><% if @content.meta["data_cutoff"] != @profile.period %> · 原文数据截止 <%= @content.meta["data_cutoff"] %><% end %> · 已发布<% if @profile.published_at %>于 <%= @profile.published_at.to_date.iso8601 %><% end %></small></div>
   <section class="qda-business-grid" aria-label="主营业务与行业竞争">
     <% [['主营业务','如何赚钱',dashboard.business],['行业与竞争','优势与风险',dashboard.industry]].each do |category,title,paragraphs| %>
       <article class="qda-business"><span class="qda-kicker"><%= category %></span><h3><%= title %></h3>
@@ -67,7 +67,7 @@
   <section class="qda-sources"><h2>数据说明</h2><p>每个图表按原始年报期间展示，缺项保留为“—”而非零。金额仅展示已明确的原报告币种，单位注明；未换汇。不以期末权益代替加权ROE分母。</p><p>现金分红按已完成自然年独立列示；非自然财年可能错位，EPS币种未核实的派息率不展示。15%仅为审慎参考，不是机械筛选条件。当前为入库数据，并非逐日历史版本库。金融行业保留人工分析。</p></section>
   <details class="qda-original" id="original-archive"><summary>原档案 / 深度说明 · <%= @profile.period %> · v<%= @content.version_no %></summary><article class="qda-original-body"><h2><%= @content.title %></h2>
     <div class="<%= prose_class %>"><%= @body_html %></div>
-    <footer class="qda-original-meta"><p>原档案截止：<%= @content.meta['data_cutoff'] %> · 披露：<%= @content.meta['disclosed_at'].presence || '待确认' %> · 金字塔分：<%= @content.meta['pyramid_score'] %> · 原评分重算：<%= @content.meta['pyramid_calc_at'] %></p><p>原档案来源：<%= @content.meta['source'] %>；已发布版本 v<%= @content.version_no %>，原文随原档案期次，不自动改写。</p></footer>
+    <footer class="qda-original-meta"><p>原档案报告期：<%= @profile.period %><% if @content.meta['data_cutoff'] != @profile.period %> · 原文数据截止：<%= @content.meta['data_cutoff'] %><% end %> · 披露：<%= @content.meta['disclosed_at'].presence || '待确认' %> · 金字塔分：<%= @content.meta['pyramid_score'] %> · 原评分重算：<%= @content.meta['pyramid_calc_at'] %></p><p>原档案来源：<%= @content.meta['source'] %>；已发布版本 v<%= @content.version_no %>，原文随原档案期次，不自动改写。</p></footer>
   </article></details>
   <% if @history&.any? %><nav class="qda-history" aria-label="历史期次"><span>历史期次</span><% @history.each do |h| %><%= link_to h.period, "/archive/#{@stock.symbol}/#{h.period[0,4]}#{QualityProfile::PERIOD_SHORT.invert[h.period[4..]]}" %><% end %></nav><% end %>
   <p class="qda-muted">本文为方法学习资料，不构成投资建议。</p>

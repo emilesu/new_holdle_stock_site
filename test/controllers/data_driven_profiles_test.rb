@@ -124,6 +124,35 @@ class DataDrivenProfilesTest < ActionDispatch::IntegrationTest
     assert_includes response.body,'原档案全文保留'
   end
 
+  test 'legacy official annual period labels need exact matching disclosure' do
+    sign_in @member
+    [['2025年报','2026-03-31',true],['2025年报','2026-04-01',false],['2025年报',nil,false],['2024年报','2026-03-31',false],['2025年报 ', '2026-03-31',false],['2025-12-31','2026-04-01',false],['2025-12-31',nil,true]].each do |cutoff,disclosed,expected|
+      publish(@stock,data_cutoff:cutoff,disclosed_at:disclosed)
+      get "/archive/#{@stock.symbol}"
+      assert_response :success
+      assert_equal expected,response.body.include?('data-archive-layout="data-driven"'),[cutoff,disclosed].inspect
+      assert_includes response.body,'原档案全文保留'
+      if expected && cutoff=='2025年报'
+        assert_includes response.body,'原档案报告期 2025年报'
+        refute_includes response.body,'原文数据截止 2025年报'
+      end
+    end
+  end
+
+  test 'different fiscal dates and current missing disclosure never match legacy period label' do
+    profile=Struct.new(:period).new('2026年报')
+    content=Struct.new(:meta).new({'data_cutoff'=>'2026年报','disclosed_at'=>'2026-11-10'})
+    facts={period:'2026年报',report_date:'2026-09-30',disclosed_at:'2026-11-10'}
+    assert QualityArchiveDashboard.compatible_published_period?(profile,content,facts)
+    refute QualityArchiveDashboard.compatible_published_period?(profile,content,facts.merge(disclosed_at:nil))
+    refute QualityArchiveDashboard.compatible_published_period?(profile,content,facts.merge(period:'2025年报'))
+    refute QualityArchiveDashboard.compatible_published_period?(profile,content,facts.merge(disclosed_at:'2026-11-11'))
+    content.meta['data_cutoff']='2026-12-31'
+    refute QualityArchiveDashboard.compatible_published_period?(profile,content,facts)
+    content.meta['data_cutoff']=nil
+    refute QualityArchiveDashboard.compatible_published_period?(profile,content,facts)
+  end
+
   test 'fallback ROE explicitly preserves actual source caliber' do
     FinancialIndicator.where(stock:@stock,report_date:'2025-12-31').update_all(roe_avg:nil,roe_ttm:12)
     sign_in @member;get "/archive/#{@stock.symbol}"
@@ -137,7 +166,7 @@ class DataDrivenProfilesTest < ActionDispatch::IntegrationTest
     profile=publish(@stock,markdown:text);d=QualityArchiveDashboard.build(stock:@stock,profile:profile,content:profile.visible_content)
     assert_includes d.business.join,'公开主营';refute_includes d.business.join,'不应出现在摘录'
     assert_includes d.industry.join,'公开行业'
-    assert_equal [], QualityArchiveDashboard.build(stock:@stock,profile:profile,content:Struct.new(:markdown,:version_no,:meta).new('无明确标题',1,{})).business
+    assert_equal [], QualityArchiveDashboard.build(stock:@stock,profile:profile,content:Struct.new(:markdown,:version_no,:meta).new('无明确标题',1,{'data_cutoff'=>'2025-12-31'})).business
   end
   test 'reviewed observation only for exact report and published version, source and fingerprint, default empty' do
     content=@profile.visible_content
@@ -177,7 +206,7 @@ class DataDrivenProfilesTest < ActionDispatch::IntegrationTest
     CashFlow.create!(**attrs,operating_cash_flow:220)
     FinancialIndicator.create!(**attrs,disclosed_at:date+90,roe_avg:roe,deducted_roe_weighted:roe-1,unlevered_roe:roe-3,unlevered_roe_flag:0,gross_margin:40,asset_liab_ratio:40,basic_eps:2)
   end
-  def publish(stock,period:'2025年报',data_cutoff:nil,markdown:"# 已发布标题\n\n试读导语\n\n## 二、主营业务\n\n公司实际主营文字。\n\n## 三、行业与竞争\n\n已发布竞争背景。\n\n## 其他\n\n原档案全文保留。")
-    profile,=QualityProfilePublisher.call(stock:stock,period:period,title:'已发布标题',markdown:markdown,meta:{'gate_passed'=>true,'ai_generated'=>true,'data_cutoff'=>data_cutoff || "#{period[0,4]}-12-31"});profile.publish!(users(:two));profile
+  def publish(stock,period:'2025年报',data_cutoff:nil,disclosed_at:nil,markdown:"# 已发布标题\n\n试读导语\n\n## 二、主营业务\n\n公司实际主营文字。\n\n## 三、行业与竞争\n\n已发布竞争背景。\n\n## 其他\n\n原档案全文保留。")
+    profile,=QualityProfilePublisher.call(stock:stock,period:period,title:'已发布标题',markdown:markdown,meta:{'gate_passed'=>true,'ai_generated'=>true,'data_cutoff'=>data_cutoff || "#{period[0,4]}-12-31",'disclosed_at'=>disclosed_at});profile.publish!(users(:two));profile
   end
 end

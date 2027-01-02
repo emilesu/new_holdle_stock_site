@@ -19,9 +19,25 @@ class QualityArchiveDashboard
     return nil if facts[:history].map { |r| r[:report_date][0, 4] }.uniq.size != facts[:history].size
     # A published archive with a different exact cutoff may describe a different
     # fiscal period or vintage, even within the same calendar year. Keep its old page.
-    original_cutoff = content.meta.to_h["data_cutoff"].presence
-    return nil if original_cutoff && original_cutoff.to_s != facts[:report_date]
+    return nil unless compatible_published_period?(profile, content, facts)
     new(facts, profile, content, stock, registry)
+  end
+
+  # The original batch publisher persisted data_cutoff as the official period
+  # label (e.g. 2025年报), not a report date. Accept that exact format only
+  # with matching disclosure metadata; date-form snapshots still match exactly.
+  # Unknown formats or ambiguous periods always keep the original member page.
+  def self.compatible_published_period?(profile, content, facts)
+    cutoff = content.meta.to_h["data_cutoff"]
+    disclosed = content.meta.to_h["disclosed_at"]
+    return false unless cutoff.is_a?(String) && facts[:period] == profile.period
+    if disclosed.present?
+      return false unless disclosed.is_a?(String) && disclosed.match?(/\A\d{4}-\d{2}-\d{2}\z/) && disclosed == facts[:disclosed_at]
+    end
+    if cutoff == profile.period && cutoff.match?(/\A\d{4}年报\z/)
+      return disclosed.present? && facts[:disclosed_at].present?
+    end
+    cutoff.match?(/\A\d{4}-\d{2}-\d{2}\z/) && cutoff == facts[:report_date]
   end
 
   def self.nonfinancial_classification?(stock)
