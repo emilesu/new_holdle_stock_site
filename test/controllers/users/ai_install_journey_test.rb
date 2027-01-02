@@ -159,11 +159,13 @@ class Users::AiInstallJourneyTest < ActionDispatch::IntegrationTest
     ENV["HOLDLE_HISTORY_REPLAY_ENABLED"] = prior
   end
 
-  test "公开五步不展示Key或自动调用，保留五张教程截图并对齐同一个首次问题" do
+  test "公开五步不展示Key或自动调用，保留四张安全教程截图与第4步文字示意并对齐同一个首次问题" do
     get ai_assistant_path
     assert_response :success
     assert_select "#install [data-carousel-card]", count: 5
-    assert_select "#install [data-carousel-card] img", count: 5
+    assert_select "#install [data-carousel-card] img", count: 4
+    assert_includes response.body, "第一个学习问题 · 文字示意"
+    refute_includes response.body, "EC6F98955CB44FA28EFAD228976CF1CE"
     assert_includes response.body, QUESTION
     assert_includes response.body, "实际界面与按钮位置以当前个人中心及客户端为准"
     assert_includes response.body, "安装检查不扣次数"
