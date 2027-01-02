@@ -137,6 +137,57 @@ class DataDrivenProfilesTest < ActionDispatch::IntegrationTest
     refute_includes response.body,'本期处于亏损'
   end
 
+  test 'exceptionally high ROE includes plain-language context and actual unlevered comparison' do
+    sign_in @member
+    indicator = FinancialIndicator.where(stock:@stock,report_date:'2025-12-31')
+    [35,150,500].each do |roe|
+      indicator.update_all(roe_avg:roe,unlevered_roe:26,unlevered_roe_flag:0)
+      get "/archive/#{@stock.symbol}"
+      assert_response :success
+      assert_includes response.body,'无杠杆ROE为26.00%，低于报表ROE'
+      assert_includes response.body,'净资产规模和利润构成'
+      refute_includes response.body,'回购'
+    end
+    indicator.update_all(roe_avg:150,unlevered_roe:160,unlevered_roe_flag:0)
+    get "/archive/#{@stock.symbol}"
+    assert_includes response.body,'无杠杆ROE为160.00%，高于报表ROE'
+    indicator.update_all(roe_avg:150,unlevered_roe:150,unlevered_roe_flag:0)
+    get "/archive/#{@stock.symbol}"
+    assert_includes response.body,'无杠杆ROE为150.00%，与报表ROE相同'
+    indicator.update_all(roe_avg:150,unlevered_roe:26,unlevered_roe_flag:4)
+    get "/archive/#{@stock.symbol}"
+    assert_select '[data-quality-step="1"] .qda-metric small', text:'利息缺项'
+    refute_includes response.body,'无杠杆ROE为26.00%，低于报表ROE'
+    assert_includes response.body,'净资产规模和利润构成'
+    indicator.update_all(roe_avg:150,unlevered_roe:nil,unlevered_roe_flag:1)
+    get "/archive/#{@stock.symbol}"
+    assert_includes response.body,'净资产规模和利润构成'
+    refute_includes response.body,'无杠杆ROE为26.00%'
+    indicator.update_all(roe_avg:34.99,unlevered_roe:26,unlevered_roe_flag:0)
+    get "/archive/#{@stock.symbol}"
+    refute_includes response.body,'净资产规模和利润构成'
+  end
+
+  test 'apple-like high ROE in US avoids inferring buybacks and keeps incomplete interest label visible' do
+    stock=new_stock('US-SYNTH-APPLE','US','Consumer Electronics')
+    annual(stock,'2025-09-30',currency:'USD',roe:151)
+    indicator=FinancialIndicator.where(stock:stock,report_date:'2025-09-30')
+    indicator.update_all(unlevered_roe:55,unlevered_roe_flag:0)
+    publish(stock,data_cutoff:'2025-09-30')
+    sign_in @member
+    get "/archive/#{stock.symbol}"
+    assert_response :success
+    assert_includes response.body,'无杠杆ROE为55.00%，低于报表ROE'
+    assert_includes response.body,'净资产规模和利润构成'
+    refute_includes response.body[/data-archive-layout=.*?id="original-archive"/m].to_s,'扣非ROE'
+    refute_includes response.body,'回购'
+    indicator.update_all(unlevered_roe_flag:4)
+    get "/archive/#{stock.symbol}"
+    assert_select '.qda-hero-metrics .qda-metric small',text:'利息缺项'
+    assert_select '[data-quality-step="1"] .qda-metric small',text:'利息缺项'
+    refute_includes response.body,'无杠杆ROE为55.00%'
+  end
+
   test 'known classification only, financial and ambiguous industry remain old' do
     base=Struct.new(:market,:sector,:industry)
     [['CN','非银金融','证券'],['CN','通信','未知'],['CN','通信','医疗服务'],['CN','未分类','其他'],['HK','金融业','其他金融'],['US','Technology','Asset Management'],['US','Technology','信用服务'],['US','Technology','寿险'],['US','Technology','壳公司'],['US','Financial Services','Capital Markets'],['US','Technology','Unknown'],['US','Other','Communication Equipment'],['US','Technology','不可核实行业']].each do |market,sector,industry|

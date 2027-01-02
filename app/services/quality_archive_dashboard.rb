@@ -334,6 +334,19 @@ class QualityArchiveDashboard
       roe_note += "扣除非经常性损益后的ROE为#{pct(deducted)}#{comparison ? "（上年#{pct(comparison)}）" : ''}。"
     end
 
+    if roe && roe >= 35
+      # Exceptional reported returns can reflect profit structure or the size of
+      # equity, not just an outstanding underlying business. Compare the actual
+      # unlevered measure only when the report's interest inputs are complete.
+      unlevered_field = current(:unlevered_roe)
+      unlevered = number(unlevered_field)
+      if unlevered && unlevered_field[:flag] == 0
+        direction = unlevered == roe ? '与报表ROE相同' : unlevered < roe ? '低于报表ROE' : '高于报表ROE'
+        roe_note += "无杠杆ROE为#{pct(unlevered)}，#{direction}。"
+      end
+      roe_note += '回报很高，也值得看看其中有多少来自生意本身，又有多少来自净资产规模和利润构成。'
+    end
+
     profit_title = if loss
       '本期归母净利润为负'
     elsif net_margin&.zero?

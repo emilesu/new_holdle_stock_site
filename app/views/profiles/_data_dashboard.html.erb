@@ -22,7 +22,7 @@
     </div>
     <div class="qda-hero-metrics">
       <% dashboard.hero.each do |key| %>
-        <div class="qda-metric"><span><%= QualityArchiveDashboard::LABELS.fetch(key) %></span><strong><%= dashboard.display_number(dashboard.current(key)) %></strong></div>
+        <div class="qda-metric"><span><%= QualityArchiveDashboard::LABELS.fetch(key) %></span><strong><%= dashboard.display_number(dashboard.current(key)) %></strong><% if key == :unlevered_roe && dashboard.current(key)&.dig(:flag) == 4 %><small>利息缺项</small><% end %></div>
       <% end %>
     </div>
   </article>
@@ -47,7 +47,7 @@
           <div><div class="qda-metric-grid">
             <% card[:metrics].each do |key| %>
               <% field = dashboard.current(key) %><div class="qda-metric"><span><%= QualityArchiveDashboard::LABELS.fetch(key) %></span><strong><%= dashboard.display_number(field) %></strong>
-                <% if dashboard.display_number(field) == '—' %><small>暂无可展示数据</small><% end %>
+                <% if dashboard.display_number(field) == '—' %><small>暂无可展示数据</small><% elsif key == :unlevered_roe && field&.dig(:flag) == 4 %><small>利息缺项</small><% end %>
               </div>
             <% end %>
           </div><p><%= card[:note] %></p><% if (related = dashboard.related_observation(index)) %><p class="qda-muted">年报相关事实：<%= related['title'] %>。<%= related['caption'] %> <%= link_to '查看原文', related['source_url'], rel: 'noopener noreferrer', target: '_blank' %></p><% end %></div>
