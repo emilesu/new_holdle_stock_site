@@ -40,6 +40,15 @@ module DataSources
         "利息收入合计"           => :interest_income, # 金融股口径，金融股会被 flag 3 剔除
       }.freeze
 
+      # Current Eastmoney raw annual-response evidence (AAPL/AM/AMPY/BABA/KO):
+      # these exact standard codes + labels distinguish total from components,
+      # and parent profit from amounts available to ordinary shareholders.
+      # Limited to annual income statements; no unit/currency inference.
+      ANNUAL_INCOME_ANCHORS = {
+        total_revenue: ["004001999", "营业收入"],
+        net_income_to_shareholders: ["004015999", "归属于母公司股东净利润"]
+      }.freeze
+
       # 资产负债表科目映射
       BALANCE_MAPPING = {
         "总资产"                     => :total_assets,
@@ -427,6 +436,85 @@ module DataSources
         super
       end
 
+      # Validate all targeted annual income anchors before any report is
+      # created/saved. Keep existing no-code paths only if available alias
+      # amounts agree; their semantics remain unverified and are logged.
+      # Q4 variants legitimately share dates with FY, but cannot become annual
+      # values. No change to quarterly mappings or other statement fields.
+      def annual_income_anchor_values(items, secucode, period_map)
+        locks = {}
+        annual_dates = period_map.select { |_date, type| type == "annual" }.keys
+        return locks if annual_dates.empty?
+        anchor_codes = ANNUAL_INCOME_ANCHORS.values.map(&:first)
+        per_date = Hash.new { |hash, date| hash[date] = [] }
+
+        items.each do |item|
+          next unless item.is_a?(Hash)
+          code = item["STD_ITEM_CODE"].to_s
+          label = item["ITEM_NAME"]
+          relevant = anchor_codes.include?(code) || ANNUAL_INCOME_ANCHORS.key?(INCOME_MAPPING[label])
+          next unless relevant
+
+          report = item["REPORT"].to_s
+          type = item["REPORT_TYPE"].to_s
+          annual_claim = type == "年报" || report.match?(%r{/FY\z})
+          date = item["REPORT_DATE"].to_s.split(" ").first
+          if annual_claim && anchor_codes.include?(code)
+            begin
+              raise ArgumentError unless date && Date.iso8601(date).iso8601 == date
+            rescue ArgumentError
+              raise ArgumentError, "年度利润表标准科目报告日期无效"
+            end
+          end
+          next unless annual_dates.include?(date)
+          next unless annual_claim # ordinary Q4 row on same day, never an annual row
+          if anchor_codes.include?(code) && !(type == "年报" && report.match?(%r{\A\d{4}/FY\z}))
+            raise ArgumentError, "年度利润表标准科目报告类型冲突 #{date}"
+          end
+          per_date[date] << item
+        end
+
+        per_date.each do |date, rows|
+          # Currency only if the existing source request explicitly supplied it;
+          # absence remains allowed on the legacy ordinary fetch. No metadata
+          # write or unit/scale inference is performed here.
+          currencies = rows.filter_map { |row| row["CURRENCY_ABBR"].presence }.uniq
+          raise ArgumentError, "年度利润表关键科目币种冲突 #{date}" if currencies.length > 1
+          locks[date] = {}
+          ANNUAL_INCOME_ANCHORS.each do |field, (code, label)|
+            canonical = rows.select { |row| row["STD_ITEM_CODE"].to_s == code }
+            if canonical.any?
+              unless canonical.all? { |row| row["SECUCODE"] == secucode && row["ITEM_NAME"] == label }
+                raise ArgumentError, "年度利润表标准科目身份或标签冲突 #{date} #{code}"
+              end
+              values = canonical.map { |row| exact_income_anchor_amount(row["AMOUNT"]) }
+              if values.any?(&:nil?) || values.uniq.length != 1
+                raise ArgumentError, "年度利润表标准科目金额冲突 #{date} #{code}"
+              end
+              locks[date][field] = values.first.round(2)
+            else
+              aliases = rows.select { |row| INCOME_MAPPING[row["ITEM_NAME"]] == field }
+              values = aliases.filter_map { |row| exact_income_anchor_amount(row["AMOUNT"]) }.uniq
+              if values.length > 1
+                raise ArgumentError, "年度利润表无标准科目且别名金额冲突 #{date} #{field}"
+              end
+              if aliases.any?
+                Rails.logger.warn "[UsFetcher] #{secucode} #{date} #{field} 缺少标准科目，保留既有无冲突映射（未核验）"
+              end
+            end
+          end
+        end
+        locks
+      end
+
+      def exact_income_anchor_amount(value)
+        return nil if value.nil? || value.is_a?(TrueClass) || value.is_a?(FalseClass)
+        parsed = BigDecimal(value.to_s)
+        parsed.finite? ? parsed : nil
+      rescue ArgumentError
+        nil
+      end
+
       # 通用三大报表获取与保存
       # 注意：API可能返回同一报表日期同一科目的多条记录（不同合并层面），
       # 通过 dedup 逻辑优先选择年报(FY)合并数据
@@ -469,6 +557,11 @@ module DataSources
         # 在代码层面过滤：仅保留保留期次内、且期次口径一致的记录
         # （同一日期会返回「单季报」与「累计季报」两个变体，只取累计口径的那一条）
         period_map = period_type_map(periods)
+        annual_anchor_values = if report_name == "RPT_USF10_FN_INCOME" && model_class == IncomeStatement
+          annual_income_anchor_values(items, secucode, period_map)
+        else
+          {}
+        end
         items = items.select do |item|
           date_str = item["REPORT_DATE"].to_s.split(" ").first
           period_type = period_map[date_str]
@@ -529,6 +622,9 @@ module DataSources
             value = parse_decimal(field_values[cn_name]&.dig(:amount))
             financial_data[model_field] = value if value
           end
+          # These verified annual total/parent aliases must never be replaced by
+          # later component or common-shareholder labels in the legacy map.
+          financial_data.merge!(annual_anchor_values.fetch(date_str, {}))
           apply_sum_mapping(financial_data, field_values, sum_mapping) if sum_mapping
 
           # 处理净值字段：若股东权益合计缺失则用 总资产 - 总负债 推算

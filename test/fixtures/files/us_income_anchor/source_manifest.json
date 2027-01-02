@@ -1,0 +1,225 @@
+{
+  "mode": "one_time_public_source_read_only",
+  "request_limit": 5,
+  "actual_request_count": 5,
+  "interval_min_seconds": 2,
+  "endpoint": "https://datacenter.eastmoney.com/securities/api/data/v1/get",
+  "apply_allowed": false,
+  "responses": [
+    {
+      "symbol": "AAPL",
+      "secucode_requested": "AAPL.O",
+      "date_requested": "2026-09-26",
+      "params": {
+        "reportName": "RPT_USF10_FN_INCOME",
+        "columns": "SECUCODE,REPORT_DATE,REPORT,REPORT_TYPE,STD_ITEM_CODE,AMOUNT,ITEM_NAME,CURRENCY_ABBR",
+        "filter": "(SECUCODE=\"AAPL.O\")(REPORT_DATE='2026-09-26')",
+        "pageNumber": 1,
+        "pageSize": 500,
+        "sortTypes": -1,
+        "sortColumns": "REPORT_DATE",
+        "source": "SECURITIES",
+        "client": "PC"
+      },
+      "request_utc": "2027-01-02T13:04:57.705924+00:00",
+      "http_status": 200,
+      "content_type": "text/plain;charset=UTF-8",
+      "raw_file": "AAPL.raw.json",
+      "raw_sha256": "350c4af219ecef20aeb52eb099e47de23bbfcdbff46bee6f303daa9d11a56056",
+      "success": true,
+      "code": 0,
+      "pages": 1,
+      "count": 48,
+      "rows": 48,
+      "keys": [
+        "AMOUNT",
+        "CURRENCY_ABBR",
+        "ITEM_NAME",
+        "REPORT",
+        "REPORT_DATE",
+        "REPORT_TYPE",
+        "SECUCODE",
+        "STD_ITEM_CODE"
+      ],
+      "returned_dates": [
+        "2026-09-26 00:00:00"
+      ],
+      "returned_securities": [
+        "AAPL.O"
+      ],
+      "status": "captured"
+    },
+    {
+      "symbol": "BABA",
+      "secucode_requested": "BABA.N",
+      "date_requested": "2026-03-31",
+      "params": {
+        "reportName": "RPT_USF10_FN_INCOME",
+        "columns": "SECUCODE,REPORT_DATE,REPORT,REPORT_TYPE,STD_ITEM_CODE,AMOUNT,ITEM_NAME,CURRENCY_ABBR",
+        "filter": "(SECUCODE=\"BABA.N\")(REPORT_DATE='2026-03-31')",
+        "pageNumber": 1,
+        "pageSize": 500,
+        "sortTypes": -1,
+        "sortColumns": "REPORT_DATE",
+        "source": "SECURITIES",
+        "client": "PC"
+      },
+      "request_utc": "2027-01-02T13:04:59.894478+00:00",
+      "http_status": 200,
+      "content_type": "text/plain;charset=UTF-8",
+      "raw_file": "BABA.raw.json",
+      "raw_sha256": "7058912622613f5f83422496abe14e81ae967fa1952618db113cd07b27ae7110",
+      "success": true,
+      "code": 0,
+      "pages": 1,
+      "count": 71,
+      "rows": 71,
+      "keys": [
+        "AMOUNT",
+        "CURRENCY_ABBR",
+        "ITEM_NAME",
+        "REPORT",
+        "REPORT_DATE",
+        "REPORT_TYPE",
+        "SECUCODE",
+        "STD_ITEM_CODE"
+      ],
+      "returned_dates": [
+        "2026-03-31 00:00:00"
+      ],
+      "returned_securities": [
+        "BABA.N"
+      ],
+      "status": "captured"
+    },
+    {
+      "symbol": "AM",
+      "secucode_requested": "AM.N",
+      "date_requested": "2025-12-31",
+      "params": {
+        "reportName": "RPT_USF10_FN_INCOME",
+        "columns": "SECUCODE,REPORT_DATE,REPORT,REPORT_TYPE,STD_ITEM_CODE,AMOUNT,ITEM_NAME,CURRENCY_ABBR",
+        "filter": "(SECUCODE=\"AM.N\")(REPORT_DATE='2025-12-31')",
+        "pageNumber": 1,
+        "pageSize": 500,
+        "sortTypes": -1,
+        "sortColumns": "REPORT_DATE",
+        "source": "SECURITIES",
+        "client": "PC"
+      },
+      "request_utc": "2027-01-02T13:05:02.099904+00:00",
+      "http_status": 200,
+      "content_type": "text/plain;charset=UTF-8",
+      "raw_file": "AM.raw.json",
+      "raw_sha256": "6d4b7e1804ed4b2e7657a71f184db4a111b54e71df97ffa64d18ac34c8aa5bed",
+      "success": true,
+      "code": 0,
+      "pages": 1,
+      "count": 55,
+      "rows": 55,
+      "keys": [
+        "AMOUNT",
+        "CURRENCY_ABBR",
+        "ITEM_NAME",
+        "REPORT",
+        "REPORT_DATE",
+        "REPORT_TYPE",
+        "SECUCODE",
+        "STD_ITEM_CODE"
+      ],
+      "returned_dates": [
+        "2025-12-31 00:00:00"
+      ],
+      "returned_securities": [
+        "AM.N"
+      ],
+      "status": "captured"
+    },
+    {
+      "symbol": "AMPY",
+      "secucode_requested": "AMPY.N",
+      "date_requested": "2025-12-31",
+      "params": {
+        "reportName": "RPT_USF10_FN_INCOME",
+        "columns": "SECUCODE,REPORT_DATE,REPORT,REPORT_TYPE,STD_ITEM_CODE,AMOUNT,ITEM_NAME,CURRENCY_ABBR",
+        "filter": "(SECUCODE=\"AMPY.N\")(REPORT_DATE='2025-12-31')",
+        "pageNumber": 1,
+        "pageSize": 500,
+        "sortTypes": -1,
+        "sortColumns": "REPORT_DATE",
+        "source": "SECURITIES",
+        "client": "PC"
+      },
+      "request_utc": "2027-01-02T13:05:04.265282+00:00",
+      "http_status": 200,
+      "content_type": "text/plain;charset=UTF-8",
+      "raw_file": "AMPY.raw.json",
+      "raw_sha256": "a8b965550b4784291595399497f95df47bf31e955baceb82851de2010fa3f16b",
+      "success": true,
+      "code": 0,
+      "pages": 1,
+      "count": 57,
+      "rows": 57,
+      "keys": [
+        "AMOUNT",
+        "CURRENCY_ABBR",
+        "ITEM_NAME",
+        "REPORT",
+        "REPORT_DATE",
+        "REPORT_TYPE",
+        "SECUCODE",
+        "STD_ITEM_CODE"
+      ],
+      "returned_dates": [
+        "2025-12-31 00:00:00"
+      ],
+      "returned_securities": [
+        "AMPY.N"
+      ],
+      "status": "captured"
+    },
+    {
+      "symbol": "KO",
+      "secucode_requested": "KO.N",
+      "date_requested": "2025-12-31",
+      "params": {
+        "reportName": "RPT_USF10_FN_INCOME",
+        "columns": "SECUCODE,REPORT_DATE,REPORT,REPORT_TYPE,STD_ITEM_CODE,AMOUNT,ITEM_NAME,CURRENCY_ABBR",
+        "filter": "(SECUCODE=\"KO.N\")(REPORT_DATE='2025-12-31')",
+        "pageNumber": 1,
+        "pageSize": 500,
+        "sortTypes": -1,
+        "sortColumns": "REPORT_DATE",
+        "source": "SECURITIES",
+        "client": "PC"
+      },
+      "request_utc": "2027-01-02T13:05:06.432264+00:00",
+      "http_status": 200,
+      "content_type": "text/plain;charset=UTF-8",
+      "raw_file": "KO.raw.json",
+      "raw_sha256": "747c62942b0e85c193f3b04f2ad282ea7e14b62e01e660e5820e41853c498a68",
+      "success": true,
+      "code": 0,
+      "pages": 1,
+      "count": 58,
+      "rows": 58,
+      "keys": [
+        "AMOUNT",
+        "CURRENCY_ABBR",
+        "ITEM_NAME",
+        "REPORT",
+        "REPORT_DATE",
+        "REPORT_TYPE",
+        "SECUCODE",
+        "STD_ITEM_CODE"
+      ],
+      "returned_dates": [
+        "2025-12-31 00:00:00"
+      ],
+      "returned_securities": [
+        "KO.N"
+      ],
+      "status": "captured"
+    }
+  ]
+}
