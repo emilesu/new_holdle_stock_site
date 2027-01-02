@@ -67,8 +67,8 @@ class HomeControllerTest < ActionDispatch::IntegrationTest
     assert_select "h2", text: "在规则中寻找上涨阶梯"
     assert_select "a.hl-card p", text: "历年案例 · 原展示口径", count: 7
     assert_select "a.hl-card p", text: "现行历史交易实验 · 教学模拟", count: 1
-    assert_includes response.body, "其他旧例尚未按现行实验逐笔复验"
-    assert_includes response.body, "展示价差未计费用"
+    assert_not_includes response.body, "历年案例采用当时的展示价格口径"
+    assert_not_includes response.body, "其他旧例尚未按现行实验逐笔复验"
     refute_includes response.body, "绝不会错过这些大机会"
     refute_includes response.body, "我几乎不间断"
     assert_select "a.hl-card[href=?]", stock_path("SZ300394") do
