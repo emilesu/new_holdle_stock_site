@@ -175,10 +175,13 @@ class P1AuthCommercePrivacyTest < ActionDispatch::IntegrationTest
     assert_no_difference "Order.count" do
       post orders_path,params:{plan:"student_course"},headers:{"User-Agent"=>"MicroMessenger"}
       assert_response :success
-      get "/users/auth/failure"
-      assert_redirected_to new_user_session_path
-      assert_includes flash[:alert], "授权失败"
       OmniAuth.config.test_mode=true
+      OmniAuth.config.mock_auth[:wechat_mobile]=:invalid_credentials
+      get user_wechat_mobile_omniauth_callback_path
+      assert_redirected_to oauth_failure_path
+      follow_redirect!
+      assert_redirected_to new_user_session_path
+      assert_includes flash[:alert], "授权中断"
       OmniAuth.config.mock_auth[:wechat_mobile]=wechat_auth("p1_checkout_cancel_union","p1_checkout_cancel_open")
       get user_wechat_mobile_omniauth_callback_path
       assert_redirected_to root_path
