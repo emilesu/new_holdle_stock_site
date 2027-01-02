@@ -1,0 +1,162 @@
+require 'test_helper'
+require 'tempfile'
+
+class DataDrivenProfilesTest < ActionDispatch::IntegrationTest
+  include Devise::Test::IntegrationHelpers
+  setup do
+    travel_to Time.zone.local(2027,1,2,12)
+    @orig = ENV['HOLDLE_DATA_DRIVEN_ARCHIVE_ENABLED']
+    ENV['HOLDLE_DATA_DRIVEN_ARCHIVE_ENABLED'] = 'true'
+    @stock = new_stock('SH611901','CN','医疗服务')
+    (2021..2025).each { |y| annual(@stock, "#{y}-12-31", roe: y-2005, currency: 'CNY') }
+    @member = users(:one); @member.update!(role:'member', member_expire_at:1.year.from_now)
+    @profile = publish(@stock)
+  end
+  teardown do
+    ENV['HOLDLE_DATA_DRIVEN_ARCHIVE_ENABLED']=@orig
+    travel_back
+  end
+  test 'default off preserves old page, enabled member shows exactly five cards and full published old text' do
+    sign_in @member
+    ENV.delete('HOLDLE_DATA_DRIVEN_ARCHIVE_ENABLED')
+    get "/archive/#{@stock.symbol}"
+    assert_response :success
+    refute_includes response.body, 'data-archive-layout="data-driven"'
+    ENV['HOLDLE_DATA_DRIVEN_ARCHIVE_ENABLED']='true'
+    get "/archive/#{@stock.symbol}"
+    assert_response :success
+    assert_select '[data-quality-step]', count:5
+    assert_select '[data-archive-layout=data-driven]', count:1
+    assert_includes response.body, '公司实际主营文字'
+    assert_includes response.body, '原档案全文保留'
+    assert_includes response.body, '原档案 / 深度说明'
+    assert_includes response.body, '2025-12-31'
+    assert_includes response.body, '20.00%'
+    assert_includes response.body, '/ai-assistant'
+    assert_match(/private.*no-store/i, response.headers['Cache-Control'])
+    refute_includes response.body, '已审核事件专属测试'
+  end
+  test 'visitor, user, student and expired member cannot receive new stats or member body' do
+    [nil, 'user', 'student', 'expired'].each do |role|
+      sign_out @member
+      if role
+        u=User.create!(email:"#{role}@example.test", password:'password123',nickname:role,onboarded_at:Time.current,
+          role:role=='expired' ? 'member' : role, member_expire_at:1.day.ago)
+        u.update!(member_expire_at: 1.day.ago) if role == 'expired'
+        sign_in u
+      end
+      get "/archive/#{@stock.symbol}"
+      assert_response :success
+      assert_includes response.body, '企业质量档案为会员专属内容'
+      refute_includes response.body, 'data-archive-layout="data-driven"'
+      refute_includes response.body, '原档案全文保留'
+      refute_includes response.body, '公司实际主营文字'
+      assert_match(/no-store/i,response.headers['Cache-Control'])
+    end
+  end
+  test 'pending update retains old published version and no future historical splice' do
+    old = @profile.visible_content
+    draft,=QualityProfilePublisher.call(stock:@stock, period:'2025年报', title:'待审新标题绝密', markdown:"## 主营业务\n未发布敏感内容",meta:{'gate_passed'=>true,'ai_generated'=>true})
+    assert_equal 'pending_review', draft.status
+    sign_in @member
+    get "/archive/#{@stock.symbol}"
+    assert_includes response.body, old.title
+    refute_includes response.body, '未发布敏感内容'
+    refute_includes response.body, '待审新标题绝密'
+    prior=publish(@stock,period:'2024年报')
+    get "/archive/#{@stock.symbol}/2025A"
+    assert_includes response.body,'2025-12-31'
+    assert_includes response.body, '/2024A'
+    get "/archive/#{@stock.symbol}/2024A"
+    assert_includes response.body,'2024-12-31'
+    refute_includes response.body,'2025-12-31'
+    get "/archive/#{@stock.symbol}/2023H1"
+    refute_includes response.body,'data-archive-layout="data-driven"'
+  end
+  test 'no profile, withdrawn, no matching annual, financial industry and quarter stay old' do
+    sign_in @member
+    missing=new_stock('SH611902','CN','通信设备')
+    get "/archive/#{missing.symbol}";assert_includes response.body,'尚在制作中';refute_includes response.body,'data-archive-layout="data-driven"'
+    publish(missing);get "/archive/#{missing.symbol}";refute_includes response.body,'data-archive-layout="data-driven"'
+    bank=new_stock('SH611903','CN','银行');annual(bank,'2025-12-31');publish(bank)
+    get "/archive/#{bank.symbol}";refute_includes response.body,'data-archive-layout="data-driven"'
+    publish(@stock,period:'2026中报');get "/archive/#{@stock.symbol}/2026H1";refute_includes response.body,'data-archive-layout="data-driven"'
+    @profile.reload.withdraw!
+    get "/archive/#{@stock.symbol}/2025A";refute_includes response.body,'data-archive-layout="data-driven"'
+  end
+  test 'non-USD fiscal year and unknown currency keep exact period and do not display unverified amounts or payout' do
+    us=new_stock('US-SYNTH-ARCH','US','Technology');annual(us,'2025-09-30',currency:nil,roe:-2)
+    publish(us,data_cutoff:'2025-09-30');sign_in @member;get "/archive/#{us.symbol}"
+    assert_response :success
+    assert_includes response.body,'2025-09-30'
+    assert_includes response.body,'自然年 2024'
+    assert_includes response.body,'币种未核实，不展示金额'
+    assert_includes response.body,'当前不符合基本企业质量要求'
+    refute_includes response.body,'亿 USD'
+    assert_select '[data-quality-step]',count:5
+  end
+  test 'exact published cutoff mismatch retains old archive, even for same year' do
+    publish(@stock,data_cutoff:'2025-09-30')
+    sign_in @member;get "/archive/#{@stock.symbol}"
+    assert_response :success
+    refute_includes response.body,'data-archive-layout="data-driven"'
+    assert_includes response.body,'原档案全文保留'
+  end
+
+  test 'fallback ROE explicitly preserves actual source caliber' do
+    FinancialIndicator.where(stock:@stock,report_date:'2025-12-31').update_all(roe_avg:nil,roe_ttm:12)
+    sign_in @member;get "/archive/#{@stock.symbol}"
+    assert_response :success
+    assert_includes response.body,'本期ROE口径'
+    refute_includes response.body,'本期采用报表加权平均ROE'
+  end
+
+  test 'published section extraction bounded, missing or hostile titles fail closed' do
+    text="## 二、主营业务\n\n公开主营 <script>alert(123)</script> 文本。\n\n## 三、行业与竞争\n\n公开行业。\n\n## 其他\n\n不应出现在摘录"
+    profile=publish(@stock,markdown:text);d=QualityArchiveDashboard.build(stock:@stock,profile:profile,content:profile.visible_content)
+    assert_includes d.business.join,'公开主营';refute_includes d.business.join,'不应出现在摘录'
+    assert_includes d.industry.join,'公开行业'
+    assert_equal [], QualityArchiveDashboard.build(stock:@stock,profile:profile,content:Struct.new(:markdown,:version_no,:meta).new('无明确标题',1,{})).business
+  end
+  test 'reviewed observation only for exact report and published version, source and fingerprint, default empty' do
+    content=@profile.visible_content
+    quote='仅合成测试，真实结构'
+    row={'security'=>@stock.symbol,'report_date'=>'2025-12-31','state'=>'approved','invalidated_at'=>nil,'snapshot_version'=>content.version_no,'snapshot_sha256'=>Digest::SHA256.hexdigest(content.markdown),'review_kind'=>'human','reviewed_at'=>'2027-01-02','event_type'=>'verified_fact','title'=>'已审核事件专属测试','value'=>'5','unit'=>'亿元','caption'=>'仅合成测试','explanation'=>'对应已审核原文事实','source_url'=>'https://pdf.dfcfw.com/pdf/example.pdf','source_section'=>'年报公开章节','evidence_excerpt'=>quote,'evidence_sha256'=>Digest::SHA256.hexdigest(quote)}
+    Tempfile.create(['archive_reviewed','.json']) do |file|
+      registry=ArchiveReviewedObservationRegistry.new(path:file.path)
+      write=->(r){File.write(file.path,JSON.generate([r]))}
+      lookup=->{registry.for(stock:@stock,report_date:'2025-12-31',content:content)}
+      write.call(row);assert_equal '已审核事件专属测试',lookup.call['title'];refute lookup.call.key?('evidence_excerpt')
+      %w[report_date snapshot_sha256 evidence_sha256 state].each do |key|
+        write.call(row.merge(key=>'bad'));assert_nil lookup.call,key
+      end
+      write.call(row.merge('invalidated_at'=>'2027-01-02'));assert_nil lookup.call
+      write.call(row.merge('source_url'=>'javascript:alert(1)'));assert_nil lookup.call
+      write.call(row.merge('snapshot_version'=>content.version_no+1));assert_nil lookup.call
+    end
+  end
+  test 'bounded five-year report queries and visible published archive only' do
+    counts=Hash.new(0);sign_in @member
+    cb=->(*a){p=a.last;m=p[:sql].match(/\ASELECT.*? FROM "(income_statements|balance_sheets|cash_flows|financial_indicators)"/i);counts[m[1]]+=1 if m && !p[:cached] && p[:name]!='SCHEMA'}
+    ActiveSupport::Notifications.subscribed(cb,'sql.active_record'){get "/archive/#{@stock.symbol}"}
+    assert_response :success
+    %w[income_statements balance_sheets cash_flows].each{|name|assert_operator counts[name],:<=,3,counts.inspect}
+    assert_operator counts['financial_indicators'],:<=,6,counts.inspect
+    puts "QDA query counts #{counts.inspect}"
+  end
+  private
+  def new_stock(symbol,market,industry)
+    Stock.create!(symbol:symbol,name:'合成企业',market:market,sector:industry,industry:industry,exchange:'SYNTH',status:'active')
+  end
+  def annual(stock,date,currency:'CNY',roe:20)
+    date=Date.iso8601(date);r=FinancialReport.create!(stock:stock,report_date:date,report_type:"#{stock.market}_ANNUAL",period_type:'annual',market:stock.market,currency:currency,status:'success')
+    attrs={financial_report:r,stock:stock,report_date:date,period_type:'annual',market:stock.market}
+    IncomeStatement.create!(**attrs,total_revenue:1000,net_income_to_shareholders:roe.negative? ? -100 : 200)
+    BalanceSheet.create!(**attrs,total_assets:500,cash_and_cash_equivalents:100,parent_equity:300,total_equity:300,total_liabilities:200)
+    CashFlow.create!(**attrs,operating_cash_flow:220)
+    FinancialIndicator.create!(**attrs,disclosed_at:date+90,roe_avg:roe,deducted_roe_weighted:roe-1,unlevered_roe:roe-3,unlevered_roe_flag:0,gross_margin:40,asset_liab_ratio:40,basic_eps:2)
+  end
+  def publish(stock,period:'2025年报',data_cutoff:nil,markdown:"# 已发布标题\n\n试读导语\n\n## 二、主营业务\n\n公司实际主营文字。\n\n## 三、行业与竞争\n\n已发布竞争背景。\n\n## 其他\n\n原档案全文保留。")
+    profile,=QualityProfilePublisher.call(stock:stock,period:period,title:'已发布标题',markdown:markdown,meta:{'gate_passed'=>true,'ai_generated'=>true,'data_cutoff'=>data_cutoff || "#{period[0,4]}-12-31"});profile.publish!(users(:two));profile
+  end
+end

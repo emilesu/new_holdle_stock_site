@@ -37,6 +37,12 @@ class ProfilesController < ApplicationController
 
       # 正文走档案专用管道（剥离首 H1 + 锚点注入 + 目录），与 Admin 预览同管道；会员墙通过后才渲染
       @body_html, @toc = MarkdownRenderer.render_profile(@content.markdown)
+      # Explicit rollout only; old membership wall and selected published version remain authoritative.
+      expected_period = "#{@profile.period[0, 4]}#{QualityProfile::PERIOD_SHORT.invert[@profile.period[4..]]}"
+      if ENV["HOLDLE_DATA_DRIVEN_ARCHIVE_ENABLED"] == "true" &&
+          (params[:period_code].blank? || params[:period_code] == expected_period)
+        @archive_dashboard = QualityArchiveDashboard.build(stock: @stock, profile: @profile, content: @content)
+      end
     else
       # 🔴 会员墙（服务端截断，对齐股票筛选页遮罩口径）：
       #   非会员/匿名只拿到「首段预览」渲染结果，完整正文绝不进响应（查看源码同样拿不到）；

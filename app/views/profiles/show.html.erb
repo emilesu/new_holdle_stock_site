@@ -1,5 +1,5 @@
 <%# 非会员分支控制器会把命中会员关键词的标题回退为 @display_title，页头/og 同样必须走它，防从 <title> 泄露 %>
-<% content_title = @content ? "#{@display_title || @profile.title} - 企业质量档案" : "企业质量档案 - #{@stock.name}" %>
+<% content_title = @content ? "#{@display_title || @content.title} - 企业质量档案" : "企业质量档案 - #{@stock.name}" %>
 <% set_page_title content_title %>
 <% set_page_description "企业质量档案：基于金字塔评分与财报口径的质量拆解（付费会员内容）" %>
 <% set_og_type "article" %>
@@ -44,6 +44,8 @@
         <% end %>
       </div>
     </div>
+  <% elsif @is_member && @archive_dashboard %>
+    <%= render "profiles/data_dashboard", dashboard: @archive_dashboard, prose_class: prose_class %>
   <% elsif @is_member %>
     <%# 单一文章面：masthead（徽标+标题+日期）→ 移动端折叠目录 → 正文 → 尾部元数据，全部收进一张卡，内部用发丝线分区 %>
     <div class="container-hl-flush profile-archive" data-controller="profile-toc" data-market="<%= @stock.market %>">
