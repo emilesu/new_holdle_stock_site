@@ -12,4 +12,5 @@
     <div class="qda-legend"><% chart[:series].each do |s| %><span><svg width="14" height="6" aria-hidden="true"><path d="M0 3H14" stroke="<%= s[:color] %>" stroke-width="2"/></svg><%= s[:label] %></span><% end %><% if chart[:reference] %><span>┄ <%= chart[:reference_label] %></span><% end %></div>
     <% if card[:topic] == 'ROE与资本回报' %><small>线性坐标保留原值，极端回报可能压缩其它年份波动；展开可见精确数据。</small><% end %>
   <% else %><div class="qda-chart-empty">暂无可比较的真实序列<br><small>缺失不代表零</small></div><% end %>
+  <% if card[:dividend] %><% gaps = dashboard.years(dividend: true).zip(dashboard.historical(:payout_ratio)).select { |_,f| dashboard.field_reason(f).to_s.include?('EPS币种') }.map(&:first) %><% if gaps.any? %><small><%= gaps.join('、') %>：EPS币种未核实或不同</small><% end %><% end %>
 </div>

@@ -29,7 +29,7 @@ class ArchiveReviewedObservationRegistry
       false
     end
     return nil unless matches.one?
-    matches.first.slice('title', 'value', 'unit', 'caption', 'explanation', 'source_url', 'source_section', 'reviewed_at')
+    matches.first.slice('event_type', 'title', 'value', 'unit', 'caption', 'explanation', 'source_url', 'source_section', 'reviewed_at')
   rescue JSON::ParserError, SystemCallError
     nil
   end

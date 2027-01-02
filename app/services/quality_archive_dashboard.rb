@@ -7,13 +7,13 @@ class QualityArchiveDashboard
     net_income: '归母净利润', operating_cash_flow: '经营现金流', asset_liab_ratio: '资产负债率',
     dps: '每股现金分红', payout_ratio: '自然年派息率'
   }.freeze
-  FINANCIAL = /银行|保险|证券|多元金融|金融服务|金融业|Financial Services|Financials|Bank|Insurance|Brokerage/i
+  FINANCIAL = /银行|保险|证券|金融|资本市场|资产管理|信贷|信用服务|寿险|财险|信托|期货|基金|交易所|按揭|融资|壳公司|Shell Companies|Financial|Bank|Insurance|Brokerage|Asset Management|Capital Markets|Credit|Mortgage|REIT/i
+  UNKNOWN = /未知|未分类|其他\z|\A其他\z|\AUnknown\z|\AN\/A\z|\ANone\z|\A-+\z/i
   COLORS = %w[#416850 #9d784c #708b9a].freeze
   attr_reader :facts, :rows, :calendar, :observation, :business, :industry, :cards, :summary, :risk, :hero, :profile
 
   def self.build(stock:, profile:, content:, registry: ArchiveReviewedObservationRegistry.new)
-    return nil unless profile&.period&.match?(/\A\d{4}年报\z/) && content && stock.industry.present? &&
-      !"#{stock.industry} #{stock.sector}".match?(FINANCIAL)
+    return nil unless profile&.period&.match?(/\A\d{4}年报\z/) && content && nonfinancial_classification?(stock)
     facts = ArchiveFinancialsV2Service.new(stock, code: stock.symbol, period: profile.period, history: '5').call
     return nil unless facts && facts[:period] == profile.period && facts[:history].present? && facts[:report_date].present?
     return nil if facts[:history].map { |r| r[:report_date][0, 4] }.uniq.size != facts[:history].size
@@ -24,6 +24,22 @@ class QualityArchiveDashboard
     new(facts, profile, content, stock, registry)
   end
 
+  def self.nonfinancial_classification?(stock)
+    sector, industry = stock.sector.to_s.strip, stock.industry.to_s.strip
+    return false if [sector, industry].any? { |v| v.blank? || v.match?(UNKNOWN) || v.match?(FINANCIAL) }
+    case stock.market
+    when 'CN', 'HK'
+      mapping = stock.market == 'CN' ? DataSources::AStockListService::INDUSTRY_MAPPING : DataSources::HkStockListService::HK_INDUSTRY_MAPPING
+      mapping.values.any? { |v| v[:sector] == sector && v[:industry] == industry }
+    when 'US'
+      klass = DataSources::UsStockBasicInfoService
+      sectors = klass::SECTOR_MAPPING
+      industries = klass::INDUSTRY_MAPPING
+      (sectors.key?(sector) || sectors.value?(sector)) && (industries.key?(industry) || industries.value?(industry))
+    else false
+    end
+  end
+
   def initialize(facts, profile, content, stock, registry)
     @facts, @profile = facts, profile
     @rows = facts[:history].sort_by { |r| r[:report_date] }
@@ -31,14 +47,15 @@ class QualityArchiveDashboard
     @observation = registry.for(stock: stock, report_date: facts[:report_date], content: content)
     @business = extract_excerpt(content.markdown, '主营业务')
     @industry = extract_excerpt(content.markdown, '行业与竞争', '行业竞争', '行业与竞争格局', '行业前景与竞争格局')
-    @hero = [:roe, :deducted_roe_weighted, :asset_liab_ratio]
+    @roe_keys = facts[:market] == 'US' ? [:roe, :unlevered_roe] : [:roe, :deducted_roe_weighted, :unlevered_roe]
+    @hero = facts[:market] == 'US' ? [:roe, :unlevered_roe, :asset_liab_ratio] : [:roe, :deducted_roe_weighted, :asset_liab_ratio]
     @cards = build_cards
     @summary = @cards.first[:note]
     @risk = if @observation
       @observation['title']
-    elsif number(current(:roe))&.negative?
+    elsif number(current(:roe)) && number(current(:roe)) < 10
       '资本回报是当前短板'
-    elsif comparable(:roe, :deducted_roe_weighted) && number(current(:roe)) > number(current(:deducted_roe_weighted))
+    elsif facts[:market] != 'US' && comparable(:roe, :deducted_roe_weighted) && number(current(:roe)) > number(current(:deducted_roe_weighted))
       '留意报表回报与扣非回报差异'
     else
       '结合现金创造与财务结构考察'
@@ -69,6 +86,12 @@ class QualityArchiveDashboard
     return calendar.map { |row| row[:year].to_s } if dividend
     y = facts[:report_date][0,4].to_i
     ((y-4)..y).map(&:to_s)
+  end
+
+  def related_observation(index)
+    return nil unless observation
+    relevance = { 'customer_concentration' => 1, 'nonrecurring_gain' => 0, 'restructuring' => 3 }
+    relevance[observation['event_type']] == index ? observation : nil
   end
 
   def calendar_period_label
@@ -200,7 +223,7 @@ class QualityArchiveDashboard
   end
 
   def build_cards
-    roe = number(current(:roe)); deducted = number(current(:deducted_roe_weighted)); net_margin = number(current(:parent_net_margin)); gross = number(current(:gross_margin)); cash = number(current(:cash_flow_ratio)); debt = number(current(:asset_liab_ratio)); profit = number(current(:net_income)); ocf = number(current(:operating_cash_flow)); old_debt = number(history_rows[-2]&.dig(:fields,:asset_liab_ratio)); payout = number(current(:payout_ratio));
+    roe = number(current(:roe)); deducted = @roe_keys.include?(:deducted_roe_weighted) ? number(current(:deducted_roe_weighted)) : nil; net_margin = number(current(:parent_net_margin)); gross = number(current(:gross_margin)); cash = number(current(:cash_flow_ratio)); debt = number(current(:asset_liab_ratio)); profit = number(current(:net_income)); ocf = number(current(:operating_cash_flow)); old_debt = number(history_rows[-2]&.dig(:fields,:asset_liab_ratio)); payout = number(current(:payout_ratio));
     roe_values = historical(:roe).map { |r| number(r) }
     negatives = roe_values.compact.count(&:negative?)
     all_negative = roe_values.none?(&:nil?) && roe_values.all?(&:negative?)
@@ -210,15 +233,22 @@ class QualityArchiveDashboard
       '同报告期资本回报数据不足，暂不作确定性判断。'
     elsif roe <= 0
       "#{all_negative ? '连续5个年报ROE为负；' : negatives > 1 ? "已提供#{roe_values.compact.size}期中#{negatives}期ROE为负；" : ''}本期资本回报不大于零，当前不符合基本企业质量要求。"
-    elsif improving
-      "连续5期ROE持续提高；结合扣非ROE及无杠杆回报理解经营质量。15%仍是审慎参考。"
-    elsif deducted && roe > deducted
-      '报表ROE高于扣非ROE，结合扣非口径理解经常性回报；差额原因须回到真实报告证据。'
+    elsif roe < 10
+      '当前经营回报未达基本企业质量要求。'
+    elsif roe < 15
+      '本期ROE在10%至15%之间，慎碰。'
+    elsif roe < 18
+      '本期ROE在15%至18%之间，继续观察。'
+    elsif roe >= 35
+      '本期ROE较高，需查明经营利润、资本结构等原因。'
     else
-      '结合报表、扣非及无杠杆回报理解资本回报；15%是审慎参考，不是自动筛除条件。'
+      '本期资本回报值得进一步研究。'
     end
+    roe_note += '连续5期ROE持续提高，但仍按本期水平判断。' if improving
+    roe_note += '报表ROE高于扣非ROE，结合扣非口径理解经常性回报；差额原因须回到真实报告证据。' if deducted && roe && roe > deducted
+    roe_note += '无杠杆ROE仅供综合参考。'
     roe_note += number(current(:roe_weighted)) ? '本期采用报表加权平均ROE，不以期末权益代替加权分母。' : "本期ROE口径：#{current(:roe)&.dig(:caliber) || '未提供'}。"
-    roe_title = roe.nil? ? '资本回报数据不足' : (roe <= 0 ? '资本回报未达到基本要求' : improving ? '资本回报持续提高' : deducted && roe > deducted ? '区分报表回报与扣非回报' : '关注实际经营回报')
+    roe_title = roe.nil? ? '资本回报数据不足' : (roe < 10 ? '资本回报未达到基本要求' : roe < 15 ? '经营回报仍须慎碰' : roe < 18 ? '继续观察资本回报' : roe >= 35 ? '查明高资本回报来源' : deducted && roe > deducted ? '区分报表回报与扣非回报' : '关注实际经营回报')
     profit_note = if net_margin&.negative?
       '本期归母净利率为负，营业收入并未最终兑现为股东利润。'
     elsif gross && net_margin
@@ -244,10 +274,10 @@ class QualityArchiveDashboard
         payout_note += '同年报表利润含非经常性净额，EPS分母可能受其影响。'
       end
     else
-      payout_note += '派息率缺项，缺记录不代表零分红。'
+      payout_note += field_reason(current(:payout_ratio)).to_s.include?('EPS币种') ? '派息率缺项：EPS币种未核实或与交易币种不同。' : '派息率缺项，缺记录不代表零分红。'
     end
     [
-      {topic:'ROE与资本回报', title:roe_title,note:roe_note, metrics:[:roe,:deducted_roe_weighted,:unlevered_roe],chart_keys:[:roe,:deducted_roe_weighted,:unlevered_roe],reference:15,reference_label:'15% 审慎参考'},
+      {topic:'ROE与资本回报', title:roe_title,note:roe_note, metrics:@roe_keys,chart_keys:@roe_keys,reference:15,reference_label:'15% 审慎参考'},
       {topic:'获利水平',title:net_margin&.negative? ? '收入未兑现为股东利润' : '结合实际生意看利润率',note:profit_note,metrics:[:gross_margin,:parent_net_margin],chart_keys:[:gross_margin,:parent_net_margin]},
       {topic:'现金量与现金流',title:'现金创造与利润分开看',note:cash_note,metrics:[:cash_to_assets_ratio,:cash_flow_ratio,:operating_cash_flow,:net_income],chart_keys:cash.nil? ? [:cash_to_assets_ratio] : [:cash_flow_ratio],reference:cash.nil? ? nil : 1,reference_label:'现金流与利润相等'},
       {topic:'财务结构',title:'考察负债与流动性',note:debt_note,metrics:[:asset_liab_ratio],chart_keys:[:asset_liab_ratio]},

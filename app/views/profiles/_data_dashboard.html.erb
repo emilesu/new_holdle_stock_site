@@ -50,12 +50,12 @@
                 <% if dashboard.display_number(field) == '—' || field&.dig(:flag) == 4 %><small><%= dashboard.field_reason(field) %></small><% end %>
               </div>
             <% end %>
-          </div><p><%= card[:note] %></p></div>
+          </div><p><%= card[:note] %></p><% if (related = dashboard.related_observation(index)) %><p class="qda-muted">年报相关事实：<%= related['title'] %>。<%= related['caption'] %> <%= link_to '查看原文', related['source_url'], rel: 'noopener noreferrer', target: '_blank' %></p><% end %></div>
           <%= render 'profiles/data_dashboard_chart', dashboard: dashboard, card: card %>
         </div>
         <details class="qda-disclosure"><summary>查看历史数据与口径</summary>
           <div class="qda-table-wrap"><table><thead><tr><th scope="col">指标</th><% dashboard.report_labels(dividend: card[:dividend]).each do |year| %><th scope="col"><%= year %></th><% end %></tr></thead><tbody>
-            <% card[:metrics].each do |key| %><tr><th scope="row"><%= QualityArchiveDashboard::LABELS.fetch(key) %></th><% dashboard.historical(key).each do |f| %><td><%= dashboard.display_number(f) %></td><% end %></tr><% end %>
+            <% card[:metrics].each do |key| %><tr><th scope="row"><%= QualityArchiveDashboard::LABELS.fetch(key) %></th><% dashboard.historical(key).each do |f| %><td><%= dashboard.display_number(f) %><% if key == :payout_ratio && dashboard.field_reason(f).to_s.include?('EPS币种') %><small>EPS币种未核实或不同</small><% end %></td><% end %></tr><% end %>
           </tbody></table></div>
           <% card[:metrics].each do |key| %><% field = dashboard.current(key) %><% if field %><p class="qda-muted"><%= QualityArchiveDashboard::LABELS.fetch(key) %>：<%= field[:caliber] %><% if dashboard.field_reason(field).present? %>；<%= dashboard.field_reason(field) %><% end %></p><% end %><% end %>
           <p class="qda-muted">数据来源：HOLDLE 当前入库财务报表及财务指标，按原报告期间。非历史版本库。</p>

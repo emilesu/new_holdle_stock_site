@@ -85,7 +85,7 @@ class DataDrivenProfilesTest < ActionDispatch::IntegrationTest
     get "/archive/#{@stock.symbol}/2025A";refute_includes response.body,'data-archive-layout="data-driven"'
   end
   test 'non-USD fiscal year and unknown currency keep exact period and do not display unverified amounts or payout' do
-    us=new_stock('US-SYNTH-ARCH','US','Technology');annual(us,'2025-09-30',currency:nil,roe:-2)
+    us=new_stock('US-SYNTH-ARCH','US','Communication Equipment');annual(us,'2025-09-30',currency:nil,roe:-2)
     publish(us,data_cutoff:'2025-09-30');sign_in @member;get "/archive/#{us.symbol}"
     assert_response :success
     assert_includes response.body,'2025-09-30'
@@ -94,7 +94,28 @@ class DataDrivenProfilesTest < ActionDispatch::IntegrationTest
     assert_includes response.body,'当前不符合基本企业质量要求'
     refute_includes response.body,'亿 USD'
     assert_select '[data-quality-step]',count:5
+    refute_includes response.body[/data-archive-layout=.*?id="original-archive"/m].to_s, '扣非ROE'
   end
+  test 'low ROE even if continuously improving remains insufficient; intermediate values cautious' do
+    sign_in @member
+    (2021..2025).each { |y| FinancialIndicator.where(stock:@stock,report_date:"#{y}-12-31").update_all(roe_avg:y-2020) }
+    get "/archive/#{@stock.symbol}"; assert_includes response.body,'当前经营回报未达基本企业质量要求'; assert_includes response.body,'连续5期ROE持续提高'
+    {10=>'慎碰',14.99=>'慎碰',15=>'继续观察',17.99=>'继续观察',35=>'需查明'}.each do |value,expectation|
+      FinancialIndicator.where(stock:@stock,report_date:'2025-12-31').update_all(roe_avg:value)
+      get "/archive/#{@stock.symbol}"; assert_includes response.body,expectation
+    end
+  end
+
+  test 'known classification only, financial and ambiguous industry remain old' do
+    base=Struct.new(:market,:sector,:industry)
+    [['CN','非银金融','证券'],['CN','通信','未知'],['CN','通信','医疗服务'],['CN','未分类','其他'],['HK','金融业','其他金融'],['US','Technology','Asset Management'],['US','Technology','信用服务'],['US','Technology','寿险'],['US','Technology','壳公司'],['US','Financial Services','Capital Markets'],['US','Technology','Unknown'],['US','Other','Communication Equipment'],['US','Technology','不可核实行业']].each do |market,sector,industry|
+      refute QualityArchiveDashboard.nonfinancial_classification?(base.new(market,sector,industry)), [market,sector,industry].join('/')
+    end
+    [['CN','通信','通信设备'],['US','Technology','Communication Equipment'],['HK','工业','工业工程']].each do |market,sector,industry|
+      assert QualityArchiveDashboard.nonfinancial_classification?(base.new(market,sector,industry)), [market,sector,industry].join('/')
+    end
+  end
+
   test 'exact published cutoff mismatch retains old archive, even for same year' do
     publish(@stock,data_cutoff:'2025-09-30')
     sign_in @member;get "/archive/#{@stock.symbol}"
@@ -146,7 +167,7 @@ class DataDrivenProfilesTest < ActionDispatch::IntegrationTest
   end
   private
   def new_stock(symbol,market,industry)
-    Stock.create!(symbol:symbol,name:'合成企业',market:market,sector:industry,industry:industry,exchange:'SYNTH',status:'active')
+    Stock.create!(symbol:symbol,name:'合成企业',market:market,sector: (market == 'US' ? 'Technology' : DataSources::AStockListService::INDUSTRY_MAPPING.values.find { |v| v[:industry] == industry }&.dig(:sector) || industry),industry:industry,exchange:'SYNTH',status:'active')
   end
   def annual(stock,date,currency:'CNY',roe:20)
     date=Date.iso8601(date);r=FinancialReport.create!(stock:stock,report_date:date,report_type:"#{stock.market}_ANNUAL",period_type:'annual',market:stock.market,currency:currency,status:'success')
