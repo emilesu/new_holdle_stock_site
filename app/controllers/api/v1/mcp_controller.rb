@@ -13,6 +13,14 @@ module Api
         api_key = find_by_plain_key(params[:api_key])
         return render json: { ok: false, error: "key 已停用" }, status: 403 if api_key&.status == "disabled"
         return render json: { ok: false, error: "key 无效" }, status: 401 unless api_key&.active?
+        tool_name = params[:tool_name].to_s.strip.presence
+        round_id = params[:round_id].to_s.strip.presence
+        question = params[:question].to_s.strip.presence
+        binding = FinalAiRound.validated_binding(
+          tool: tool_name, round_id: round_id, question: question,
+          digest: params[:billing_question_digest], explicit: params[:billing_round_explicit]
+        )
+        ordinary_zero_continuation = false
         if !api_key.unlimited? && api_key.quota_remaining <= 0
           # A history replay retry is safe only for the identical content-bound
           # round that was most recently charged. Do not allow other zero-quota
@@ -24,24 +32,38 @@ module Api
                         retry_round && last&.tool_name == "holdle_history_replay" &&
                         last.round_id_source == UsageLog::ROUND_ID_SOURCE_CALLER &&
                         last.round_id == retry_round
-          return render json: { ok: false, error: "免费体验次数已用完，可升级会员长期使用" }, status: 402 unless same_replay
+          ordinary_zero_continuation = FinalAiRound.eligible?(
+            api_key: api_key, tool: tool_name, round_id: round_id,
+            digest: binding[:billing_question_digest], explicit: binding[:billing_round_explicit]
+          )
+          return render json: { ok: false, error: "免费体验次数已用完，可升级会员长期使用" }, status: 402 unless same_replay || ordinary_zero_continuation
         end
 
         # 预占：记录 usage_log（request_id 幂等；并发下唯一索引兜底，冲突则取已存在记录）
         begin
-          UsageLog.find_or_create_by!(request_id: params[:request_id]) do |l|
+          log = UsageLog.find_or_create_by!(request_id: params[:request_id]) do |l|
             l.api_key = api_key
             l.user = api_key.user
             l.status = "precheck"
             l.ip = request.remote_ip
-            l.question = params[:question].to_s.strip.presence
-            l.tool_name = params[:tool_name].to_s.strip.presence
-            l.round_id = params[:round_id].to_s.strip.presence
+            l.question = question
+            l.tool_name = tool_name
+            l.round_id = round_id
+            l.assign_attributes(binding)
           end
         rescue ActiveRecord::RecordNotUnique
-          UsageLog.find_by!(request_id: params[:request_id])
+          log = UsageLog.find_by!(request_id: params[:request_id])
         rescue ActiveRecord::RecordInvalid
           return render json: { ok: false, error: "请求参数无效" }, status: 400
+        end
+
+        # At zero balance an existing request ID cannot substitute a different
+        # log or an already released reservation for the strictly bound request.
+        if ordinary_zero_continuation && !FinalAiRound.matches_request?(
+          log, api_key: api_key, tool: tool_name, round_id: round_id,
+          digest: binding[:billing_question_digest], explicit: binding[:billing_round_explicit]
+        )
+          return render json: { ok: false, error: "免费体验次数已用完，可升级会员长期使用" }, status: 402
         end
 
         render json: { ok: true, plan: api_key.plan_code, remaining: api_key.quota_remaining, request_id: params[:request_id] }
@@ -50,13 +72,13 @@ module Api
       # ③ 确认扣次（幂等，同一 request_id 只扣一次；90s 滑动窗口：同 key 连续 confirm ≤90s 合并同回合不扣费）
       def confirm
         log = UsageLog.find_by(request_id: params[:request_id])
-        return render json: { ok: true, already_processed: true } if log&.status.in?(%w[confirmed merged])
         return render json: { ok: false, error: "request 不存在" }, status: 404 unless log
-        return render json: { ok: false, error: "request 已释放" }, status: 400 if log.status == "released"
 
-        # 扣次必须基于预占时绑定的 key（log.api_key），并校验请求 key 与之一致，避免扣错 key
+        # Validate the reservation owner even for an idempotent terminal retry.
         api_key = log.api_key
         return render json: { ok: false, error: "key 与预占不一致" }, status: 400 unless key_matches?(params[:api_key], api_key)
+        return render json: { ok: true, already_processed: true } if log.status.in?(%w[confirmed merged])
+        return render json: { ok: false, error: "request 已释放" }, status: 400 if log.status == "released"
 
         # 窗口判断 + 扣次整体放进 with_lock：行锁串行化同一 key 的 confirm，
         # 既杜绝并发双扣（decrement_quota! 丢更新），也保证窗口判定不并发竞态
@@ -105,6 +127,22 @@ module Api
               log.update!(status: "confirmed", consumed: 1, confirmed_at: Time.current,
                           round_id: current_round_id, round_id_source: UsageLog::ROUND_ID_SOURCE_CALLER, question: question_fill)
               next { merged: false, remaining: api_key.quota_remaining, round_id: current_round_id }
+            end
+
+            # A formerly positive precheck may reach confirmation after another
+            # request used the last quota. Do not let any legacy merge branch
+            # bypass the same full-question, explicit-UUID, fixed-window check.
+            if !api_key.unlimited? && api_key.quota_remaining <= 0
+              if FinalAiRound.eligible?(
+                api_key: api_key, tool: log.tool_name, round_id: log.round_id,
+                digest: log.billing_question_digest, explicit: log.billing_round_explicit
+              )
+                log.update!(status: "merged", consumed: 0, confirmed_at: Time.current,
+                            round_id: log.round_id, round_id_source: UsageLog::ROUND_ID_SOURCE_CALLER, question: question_fill)
+                next { merged: true, remaining: 0, round_id: log.round_id }
+              end
+              log.update!(status: "released", consumed: 0)
+              next { quota_exhausted: true }
             end
 
             if last && last.round_id_source == UsageLog::ROUND_ID_SOURCE_GENERATED && (Time.current - last.confirmed_at) <= 90.seconds

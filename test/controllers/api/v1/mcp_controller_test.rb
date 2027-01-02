@@ -757,4 +757,152 @@ class Api::V1::McpControllerTest < ActionDispatch::IntegrationTest
     assert_equal 1, response.parsed_body["remaining"]
   end
 
+  def last_round_precheck(plain, rid:, req: SecureRandom.uuid, tool: "holdle_ask", digest: "a" * 64,
+                          question: "同一完整问题", explicit: true)
+    post api_v1_mcp_precheck_path, params: {
+      api_key: plain, request_id: req, round_id: rid, tool_name: tool, question: question,
+      billing_question_digest: digest, billing_round_explicit: explicit
+    }, headers: @auth, as: :json
+    req
+  end
+
+  def last_round_confirm(plain, req)
+    post api_v1_mcp_confirm_path, params: { api_key: plain, request_id: req }, headers: @auth, as: :json
+  end
+
+  test "最后一次完整原问题由规则到问答正常续接不重扣" do
+    key = build_api_key(quota: 1, plan_code: "welcome")
+    round_id = SecureRandom.uuid
+    r1 = last_round_precheck(key, rid: round_id, tool: "holdle_get_rules")
+    assert_response 200
+    last_round_confirm(key, r1)
+    assert_response 200
+    assert_equal 0, response.parsed_body["remaining"]
+    r2 = last_round_precheck(key, rid: round_id)
+    assert_response 200
+    last_round_confirm(key, r2)
+    assert_response 200
+    assert_equal true, response.parsed_body["merged"]
+    assert_equal 0, response.parsed_body["remaining"]
+    assert_equal 0, response.parsed_body["consumed"]
+    assert_equal "caller", UsageLog.find_by!(request_id: r2).round_id_source
+    assert_equal 1, UsageLog.where(request_id: [r1, r2]).sum(:consumed)
+    last_round_confirm(key, r2)
+    assert_response 200
+    assert_equal true, response.parsed_body["already_processed"]
+    last_round_precheck(key, rid: SecureRandom.uuid)
+    assert_response 402
+  end
+
+  test "相同UUID但完整问题摘要不同或客户端未明确传入UUID不得续接" do
+    key = build_api_key(quota: 1, plan_code: "welcome")
+    rid = SecureRandom.uuid
+    r1 = last_round_precheck(key, rid: rid, tool: "holdle_get_rules", question: "问" * 500)
+    last_round_confirm(key, r1)
+    assert_response 200
+    [ { digest: "b" * 64, question: "问" * 500 }, { explicit: false },
+      { digest: nil }, { question: "" }, { tool: "unknown" }, { tool: "holdle_history_replay" } ].each do |attrs|
+      req = last_round_precheck(key, rid: rid, **attrs)
+      assert_response 402
+      assert_nil UsageLog.find_by(request_id: req)
+    end
+  end
+
+  test "60分钟从首次扣次起算且续接不能延期，确认时重新检查" do
+    key = build_api_key(quota: 1, plan_code: "welcome")
+    rid = SecureRandom.uuid
+    travel_to Time.current.change(usec: 0) do
+      t0 = Time.current
+      r1 = last_round_precheck(key, rid: rid, tool: "holdle_get_rules")
+      last_round_confirm(key, r1)
+      assert_response 200
+      travel_to t0 + 59.minutes
+      r2 = last_round_precheck(key, rid: rid)
+      assert_response 200
+      last_round_confirm(key, r2)
+      assert_response 200
+      travel_to t0 + 60.minutes
+      r3 = last_round_precheck(key, rid: rid)
+      assert_response 200
+      travel_to t0 + 60.minutes + 1.second
+      last_round_precheck(key, rid: rid)
+      assert_response 402
+      last_round_confirm(key, r3)
+      assert_response 402
+      assert_equal true, response.parsed_body["quota_exhausted"]
+      assert_equal "released", UsageLog.find_by!(request_id: r3).status
+    end
+  end
+
+  test "最后一次重叠预检的同UUID不同问题确认必须被拒，同题正常续接" do
+    key = build_api_key(quota: 1, plan_code: "welcome")
+    rid = SecureRandom.uuid
+    a = last_round_precheck(key, rid: rid, tool: "holdle_get_rules")
+    assert_response 200
+    b = last_round_precheck(key, rid: rid, digest: "b" * 64)
+    assert_response 200
+    c = last_round_precheck(key, rid: rid)
+    assert_response 200
+    d = last_round_precheck(key, rid: rid, explicit: false)
+    assert_response 200
+    last_round_confirm(key, a)
+    assert_response 200
+    last_round_confirm(key, b)
+    assert_response 402
+    assert_equal true,response.parsed_body["quota_exhausted"]
+    assert_equal "released", UsageLog.find_by!(request_id: b).status
+    last_round_confirm(key, d)
+    assert_response 402
+    last_round_confirm(key, c)
+    assert_response 200
+    assert_equal 0,response.parsed_body["consumed"]
+    assert_equal 1, UsageLog.where(request_id: [a,b,c,d]).sum(:consumed)
+  end
+
+  test "旧版无完整摘要的扣费锚点不能被伪造续接" do
+    key = build_api_key(quota: 1, plan_code: "welcome")
+    rid = SecureRandom.uuid
+    a = last_round_precheck(key, rid: rid, tool: "holdle_get_rules", explicit: false)
+    last_round_confirm(key, a)
+    assert_response 200
+    last_round_precheck(key, rid: rid)
+    assert_response 402
+  end
+
+  test "另一已收费回合后不得复活旧回合且会员正常" do
+    key = build_api_key(quota: 2, plan_code: "welcome")
+    rid1, rid2 = SecureRandom.uuid, SecureRandom.uuid
+    a = last_round_precheck(key, rid: rid1)
+    last_round_confirm(key, a)
+    assert_response 200
+    b = last_round_precheck(key, rid: rid2)
+    last_round_confirm(key, b)
+    assert_response 200
+    last_round_precheck(key, rid: rid1)
+    assert_response 402
+    last_round_precheck(key, rid: rid2)
+    assert_response 200
+    member = build_api_key(quota: nil, plan_code: "member_permanent")
+    c = last_round_precheck(member, rid: SecureRandom.uuid, explicit: false, digest: nil)
+    last_round_confirm(member, c)
+    assert_response 200
+    assert_nil response.parsed_body["remaining"]
+  end
+
+  test "零额度续接不能利用其他key的request_id" do
+    key = build_api_key(quota: 1, plan_code: "welcome")
+    other = build_api_key(quota: 10, plan_code: "standard")
+    rid = SecureRandom.uuid
+    a = last_round_precheck(key, rid: rid)
+    last_round_confirm(key, a)
+    assert_response 200
+    b = last_round_precheck(other, rid: rid)
+    last_round_confirm(other, b)
+    assert_response 200
+    last_round_precheck(key, rid: rid, req: b)
+    assert_response 402
+    last_round_confirm(key, b)
+    assert_response 400
+  end
+
 end

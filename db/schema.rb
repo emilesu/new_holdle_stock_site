@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[7.1].define(version: 2027_01_02_090000) do
+ActiveRecord::Schema[7.1].define(version: 2027_01_02_094000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "plpgsql"
 
@@ -683,6 +683,8 @@ ActiveRecord::Schema[7.1].define(version: 2027_01_02_090000) do
     t.datetime "confirmed_at", comment: "确认时间"
     t.string "round_id", comment: "回合标识（90s 窗口内合并的请求共用；NULL=老数据）"
     t.string "round_id_source", comment: "round_id 来源：caller=调用方传入 / generated=Rails 兜底生成（调用方未传）/ NULL=老数据"
+    t.string "billing_question_digest", limit: 64
+    t.boolean "billing_round_explicit"
     t.index ["api_key_id", "status", "confirmed_at"], name: "index_usage_logs_on_api_key_id_and_status_and_confirmed_at"
     t.index ["created_at"], name: "index_usage_logs_on_created_at"
     t.index ["request_id"], name: "index_usage_logs_on_request_id", unique: true
@@ -746,7 +748,7 @@ ActiveRecord::Schema[7.1].define(version: 2027_01_02_090000) do
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
     t.index ["user_id"], name: "index_video_registrations_on_user_id", unique: true
-    t.check_constraint "source IS NULL AND medium IS NULL AND campaign IS NULL AND captured_at IS NULL OR source IS NOT NULL AND medium IS NOT NULL AND campaign IS NOT NULL AND captured_at IS NOT NULL AND ((source::text = ANY (ARRAY['bilibili'::character varying, 'youtube'::character varying]::text[])) AND medium::text = 'video'::text OR source::text = 'wechat'::text AND medium::text = 'article'::text) AND (campaign::text = 'ai_research_system'::text OR campaign::text ~ '^investment_lab_[0-9]{2,3}$'::text)", name: "video_registrations_valid_tag"
+    t.check_constraint "source IS NULL AND medium IS NULL AND campaign IS NULL AND captured_at IS NULL OR source IS NOT NULL AND medium IS NOT NULL AND campaign IS NOT NULL AND captured_at IS NOT NULL AND ((source::text = ANY (ARRAY['bilibili'::character varying::text, 'youtube'::character varying::text])) AND medium::text = 'video'::text OR source::text = 'wechat'::text AND medium::text = 'article'::text) AND (campaign::text = 'ai_research_system'::text OR campaign::text ~ '^investment_lab_[0-9]{2,3}$'::text)", name: "video_registrations_valid_tag"
   end
 
   create_table "videos", comment: "视频展示", force: :cascade do |t|
