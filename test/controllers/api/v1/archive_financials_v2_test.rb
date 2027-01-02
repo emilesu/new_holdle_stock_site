@@ -206,6 +206,38 @@ class Api::V1::ArchiveFinancialsV2Test < ActionDispatch::IntegrationTest
     assert_equal 5, request_v2(stock, history: "10")["history"].length
   end
 
+  test "US V2历史和独立分红日历均批量加载四个币种核验关联" do
+    stock = create_stock("US", "V2_QUERY_US")
+    (2007..2026).each do |year|
+      create_annual(stock, "#{year}-12-31", disclosed_at: "#{year + 1}-01-01",
+        indicator: { basic_eps: 4 }, income: { total_revenue: 100, net_income_to_shareholders: 20 },
+        balance: { total_assets: 200, parent_equity: 100 },
+        cash: { operating_cash_flow: 30, currency: year == 2024 ? "CNY" : nil })
+      dividend(stock, "#{year}-06-01", 2, "USD")
+      monthly(stock, "#{year}-12-31", 100)
+    end
+    counts = Hash.new(0)
+    data = nil
+    callback = ->(*args) do
+      payload = args.last
+      match = payload[:sql].match(/\ASELECT.*? FROM "(income_statements|balance_sheets|cash_flows|financial_indicators)"/i)
+      counts[match[1]] += 1 if match && !payload[:cached] && payload[:name] != "SCHEMA"
+    end
+    ActiveRecord::Base.uncached do
+      ActiveSupport::Notifications.subscribed(callback, "sql.active_record") do
+        data = request_v2(stock, history: "5")
+      end
+    end
+    assert_equal 5, data["history"].length
+    assert_equal 5, data["dividend_calendar"]["years"].length
+    %w[income_statements balance_sheets cash_flows].each do |table|
+      assert_equal 2, counts[table], "expected one SELECT per history/calendar batch: #{counts.inspect}"
+    end
+    assert_operator counts["financial_indicators"], :<=, 5, counts.inspect
+    assert_equal "unverified", data["history"].find { |row| row["report_date"] == "2024-12-31" }["fields"]["operating_cash_flow"]["currency_state"]
+    assert_nil data["dividend_calendar"]["years"].find { |row| row["year"] == 2024 }["fields"]["payout_ratio"]["value"]
+  end
+
   private
 
   def request_v2(stock, **params)

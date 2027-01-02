@@ -24,8 +24,12 @@ class ArchiveFinancialsV2Service
     eligible = annual_scope.where("financial_indicators.report_date <= ?", selected.report_date)
                            .where("financial_indicators.disclosed_at IS NULL OR financial_indicators.disclosed_at <= ?", @source_as_of)
                            .order("financial_indicators.report_date DESC", "financial_indicators.id DESC")
-                           .includes(financial_report: [:income_statements, :balance_sheets, :cash_flows])
-                           .limit(@history_limit + 2).to_a
+    eligible = if @stock.market == "US"
+      eligible.preload(financial_report: DataSources::UsFinancialCurrencyEvidence::ASSOCIATIONS.values)
+    else
+      eligible.includes(financial_report: [:income_statements, :balance_sheets, :cash_flows])
+    end
+    eligible = eligible.limit(@history_limit + 2).to_a
     @rows = eligible
     history = eligible.first(@history_limit).map { |indicator| snapshot(indicator) }
     return nil if history.empty?

@@ -36,12 +36,20 @@ class AnnualDividendMetricsService
     # A real linked annual financial report, not quarter or fabricated annual row.
     # Older records may lack disclosure dates/currency; retain the established
     # EPS convention when unknown, but reject explicitly future or foreign EPS.
-    indicators = FinancialIndicator.joins(:financial_report).includes(:financial_report)
+    indicators = FinancialIndicator.joins(:financial_report)
                                     .where(stock_id: @stock.id, period_type: "annual", report_date: dates)
                                     .where(financial_reports: { stock_id: @stock.id, period_type: "annual" })
                                     .where("financial_reports.report_date = financial_indicators.report_date")
                                     .where("financial_indicators.disclosed_at IS NULL OR financial_indicators.disclosed_at <= ?", @as_of)
     indicators = indicators.where(financial_indicators: { market: @stock.market }, financial_reports: { market: @stock.market }) if @strict_market
+    indicators = if @stock.market == "US"
+      # Inspect every independently stored currency, not just the report's
+      # (which may legitimately be blank). Batch the exact associations used by
+      # UsFinancialCurrencyEvidence so even long legacy histories stay bounded.
+      indicators.preload(financial_report: DataSources::UsFinancialCurrencyEvidence::ASSOCIATIONS.values)
+    else
+      indicators.includes(:financial_report)
+    end
     indicators = indicators.order("financial_indicators.report_date ASC", "financial_indicators.id ASC")
                            .index_by { |indicator| indicator.report_date.year }
 

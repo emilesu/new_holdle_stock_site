@@ -114,6 +114,45 @@ class AnnualDividendMetricsServiceTest < ActiveSupport::TestCase
     assert_equal BigDecimal("11.89"), indicator.payout_ratio
   end
 
+  test "关闭币种来源时20年US分红查询数量恒定，不忽略独立子表原币种" do
+    stock = new_stock("US", "DIV_QUERY_US")
+    (2007..2026).each do |year|
+      dividend(stock, "#{year}-06-01", "2", "USD")
+      price(stock, "#{year}-12-31", "100")
+      indicator = annual(stock, "#{year}-12-31", "4")
+      attrs = {stock: stock, financial_report: indicator.financial_report, market: "US",
+               report_date: indicator.report_date, period_type: "annual"}
+      IncomeStatement.create!(**attrs, total_revenue: 100)
+      BalanceSheet.create!(**attrs, total_assets: 200)
+      CashFlow.create!(**attrs, operating_cash_flow: 50, currency: year == 2010 ? "CNY" : nil)
+    end
+    queries = []
+    [ [2026], (2007..2026).to_a ].each do |years|
+      count = 0
+      result = nil
+      callback = ->(*args) do
+        payload = args.last
+        count += 1 if payload[:sql].match?(/\ASELECT\b/i) && !payload[:cached] && payload[:name] != "SCHEMA"
+      end
+      ActiveRecord::Base.uncached do
+        ActiveSupport::Notifications.subscribed(callback, "sql.active_record") do
+          result = AnnualDividendMetricsService.call(stock.reload, years: years)
+        end
+      end
+      queries << count
+      assert_equal years, result.keys
+      assert_equal BigDecimal("50"), result[2026][:payout_ratio]
+      assert_equal BigDecimal("2"), result[2026][:dividend_yield]
+      if years.include?(2010)
+        assert_nil result[2010][:payout_ratio]
+        assert_match "币种未核验", result[2010][:payout_reason]
+        assert_equal BigDecimal("2"), result[2010][:dividend_yield]
+      end
+    end
+    assert_equal queries.first, queries.last, "one-year vs twenty-year uncached SELECT counts: #{queries.inspect}"
+    assert_operator queries.last, :<=, 12
+  end
+
   private
 
   def new_stock(market, symbol)
