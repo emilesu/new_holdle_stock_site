@@ -84,7 +84,7 @@
         <p class="text-hl-14 text-muted mb-3">注册即可领取 15 次免费体验，再按下面步骤安装。</p>
       <% end %>
       <%= link_to ai_install_cta_label, ai_install_destination_path, class: "hl-btn hl-btn-primary" %>
-      <p class="text-hl-12 text-muted-4 mt-4">下方包括既有安装操作截图及文字示意，实际界面与按钮位置以当前个人中心及客户端为准。安装检查不扣次数，确认安装后再主动提交问题。</p>
+      <p class="text-hl-12 text-muted-4 mt-4">下方为操作示意，实际界面与按钮位置以当前个人中心及客户端为准。安装检查不扣次数，确认安装后再主动提交问题。</p>
     </div>
 
     <div data-controller="carousel" class="relative">
@@ -108,14 +108,6 @@
               <div class="aspect-video bg-bg-mute flex items-center justify-center border-b border-line-soft">
                 <% if (shot = ai_assistant_screenshot_url(i)) %>
                   <%= image_tag shot, alt: "步骤 #{i + 1}：#{step[:title]}", class: "w-full h-full object-cover" %>
-                <% elsif i == 3 %>
-                  <div class="m-5 p-4 bg-white border border-line rounded text-left w-full max-w-sm">
-                    <p class="text-hl-12 text-muted-4 mb-2">第一个学习问题 · 文字示意</p>
-                    <p class="text-hl-14 text-ink leading-relaxed mb-2"><%= first_holdle_learning_question %></p>
-                    <p class="text-hl-12 text-muted-3">安装检查完成后，在 AI 客户端主动发送即可。</p>
-                  </div>
-                <% else %>
-                  <span class="text-hl-12 text-muted-4">截图待补充（步骤 <%= i + 1 %>）</span>
                 <% end %>
               </div>
               <div class="p-5">

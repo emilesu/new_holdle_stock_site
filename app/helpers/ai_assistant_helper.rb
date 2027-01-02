@@ -10,14 +10,13 @@ module AiAssistantHelper
   # 宣传视频 YouTube 地址（海外观众渠道）。空 = 未提供，按钮呈禁用态。
   AI_ASSISTANT_YOUTUBE_URL = "https://youtu.be/Ff4kyVRO7RI"
 
-  # 安装方法 5 张截图（图床 URL，顺序对应 5 个步骤）。元素为空 = 该步骤显示「待补充截图」占位。
-  # 注意：站点为 HTTPS（assume_ssl + Nginx SSL 终结），图床必须使用 https:// 前缀，否则浏览器 mixed content 拦截。
-  AI_ASSISTANT_SCREENSHOTS = [
-    "https://video.holdle.com/image/default/8D2890EF768740C7AC3A8FCCCF80FA6B-6-2.png", # 步骤 1 找到并点击「个人中心」
-    "https://video.holdle.com/image/default/853F8F7E3A174E8B8ED7E7E5393E4811-6-2.png", # 步骤 2 复制「安装提示词」
-    "https://video.holdle.com/image/default/F1203A6EBFDB4C6CA2EBCBDAD8E5EF98-6-2.png", # 步骤 3 粘贴给 AI，发送安装
-    "", # 步骤 4 改为纯文字示意，避免旧截图展示凭证形状
-    "https://video.holdle.com/image/default/BEAFD8880C3645AF9C54563C16D3B47C-6-2.png"  # 步骤 5 AI 生成回答
+  # 安装方法的原创本地 SVG 示意图，按五步顺序排列，由 Rails 解析指纹资产路径。
+  AI_ASSISTANT_SCREENSHOTS = %w[
+    ai-assistant/installation-01.svg
+    ai-assistant/installation-02.svg
+    ai-assistant/installation-03.svg
+    ai-assistant/installation-04.svg
+    ai-assistant/installation-05.svg
   ].freeze
 
   def ai_assistant_bvid
@@ -32,7 +31,7 @@ module AiAssistantHelper
     AI_ASSISTANT_YOUTUBE_URL
   end
 
-  # 第 index 步截图 URL（index 从 0 开始），空字符串返回 nil
+  # 第 index 步本地示意图（index 从 0 开始），空字符串返回 nil
   def ai_assistant_screenshot_url(index)
     url = AI_ASSISTANT_SCREENSHOTS[index].to_s.strip
     url.presence

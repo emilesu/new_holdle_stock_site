@@ -159,13 +159,30 @@ class Users::AiInstallJourneyTest < ActionDispatch::IntegrationTest
     ENV["HOLDLE_HISTORY_REPLAY_ENABLED"] = prior
   end
 
-  test "公开五步不展示Key或自动调用，保留四张安全教程截图与第4步文字示意并对齐同一个首次问题" do
+  test "公开五步均使用本地原创示意图，保留教程和宣传视频且不展示Key或自动调用" do
     get ai_assistant_path
     assert_response :success
     assert_select "#install [data-carousel-card]", count: 5
-    assert_select "#install [data-carousel-card] img", count: 4
-    assert_includes response.body, "第一个学习问题 · 文字示意"
-    refute_includes response.body, "EC6F98955CB44FA28EFAD228976CF1CE"
+    assert_select "#install [data-carousel-card] img", count: 5
+    titles = ["找到个人中心的 AI 安装区", "复制「安装提示词」", "在兼容客户端安装", "主动提交第一个学习问题", "AI 生成回答"]
+    css_select("#install [data-carousel-card] img").each_with_index do |image, i|
+      filename = format("installation-%02d", i + 1)
+      assert_match(%r{\A/assets/ai-assistant/#{filename}-[a-f0-9]+\.svg\z}, image["src"])
+      assert_equal "步骤 #{i + 1}：#{titles[i]}", image["alt"]
+      svg = Rails.root.join("app/assets/images/ai-assistant/#{filename}.svg").read
+      assert_match(/width="960"/, svg)
+      assert_match(/height="540"/, svg)
+      refute_match(/\bhl_[0-9a-f]{16}\b/i, svg)
+      refute_match(/<script\b|\son\w+=|(?:xlink:)?href=["']https?:/i, svg)
+    end
+    %w[8D2890EF768740C7AC3A8FCCCF80FA6B 853F8F7E3A174E8B8ED7E7E5393E4811 F1203A6EBFDB4C6CA2EBCBDAD8E5EF98 EC6F98955CB44FA28EFAD228976CF1CE BEAFD8880C3645AF9C54563C16D3B47C].each do |old_image|
+      refute_includes response.body, old_image
+    end
+    assert_select "a[href='https://www.bilibili.com/video/BV1ZF8o6eE8P']", count: 1
+    assert_select "a[href='https://youtu.be/Ff4kyVRO7RI']", count: 1
+    assert_select "img[src='https://video.holdle.com/image/default/95B29629FC6E4D00B3C4C42B5BF6C327-6-2.jpg']", count: 1
+    refute_match(/\bhl_[0-9a-f]{16}\b/i, response.body)
+    assert_includes response.body, "下方为操作示意，实际界面与按钮位置以当前个人中心及客户端为准。安装检查不扣次数，确认安装后再主动提交问题。"
     assert_includes response.body, QUESTION
     assert_includes response.body, "实际界面与按钮位置以当前个人中心及客户端为准"
     assert_includes response.body, "安装检查不扣次数"
