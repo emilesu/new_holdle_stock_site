@@ -87,49 +87,43 @@
       <p class="text-hl-12 text-muted-4 mt-4">下方为操作示意，实际界面与按钮位置以当前个人中心及客户端为准。安装检查不扣次数，确认安装后再主动提交问题。</p>
     </div>
 
-    <div data-controller="carousel" class="relative">
-      <%# 桌面左右箭头 %>
-      <button type="button" data-carousel-target="prevBtn" data-action="click->carousel#prev"
-              class="hidden md:flex absolute left-0 top-[45%] -translate-y-1/2 -ml-5 z-10 w-10 h-10 items-center justify-center bg-white border border-line rounded-full text-muted hover:text-ink transition-colors disabled:opacity-40 disabled:pointer-events-none"
-              aria-label="上一步">
-        <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg>
-      </button>
-      <button type="button" data-carousel-target="nextBtn" data-action="click->carousel#next"
-              class="hidden md:flex absolute right-0 top-[45%] -translate-y-1/2 -mr-5 z-10 w-10 h-10 items-center justify-center bg-white border border-line rounded-full text-muted hover:text-ink transition-colors disabled:opacity-40 disabled:pointer-events-none"
-              aria-label="下一步">
-        <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18l6-6-6-6"/></svg>
-      </button>
-
-      <%# 卡片轨道：CSS scroll-snap 承载触摸滑动。relative 使卡片 offsetLeft 以 track 为坐标系（与 scrollLeft 一致） %>
-      <div data-carousel-target="track" class="relative flex overflow-x-auto snap-x snap-mandatory gap-4 pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-        <% install_steps.each_with_index do |step, i| %>
-          <div data-carousel-card class="w-[85%] md:w-[62%] lg:w-[560px] shrink-0 snap-start">
-            <div class="hl-card overflow-hidden h-full">
-              <div class="aspect-video bg-bg-mute flex items-center justify-center border-b border-line-soft">
-                <% if (shot = ai_assistant_screenshot_url(i)) %>
-                  <%= image_tag shot, alt: "步骤 #{i + 1}：#{step[:title]}", class: "w-full h-full object-cover" %>
-                <% end %>
-              </div>
-              <div class="p-5">
-                <div class="flex items-center gap-3 mb-2">
-                  <span class="w-6 h-6 shrink-0 flex items-center justify-center bg-ink text-white text-hl-12 rounded font-medium"><%= i + 1 %></span>
-                  <h3 class="text-hl-16 font-semibold text-ink"><%= step[:title] %></h3>
-                </div>
-                <p class="text-hl-14 text-muted leading-relaxed"><%= step[:desc] %></p>
-              </div>
-            </div>
+    <%# 五步全部展示：按安装检查、主动使用的真实流程分组，窄屏自然竖向阅读。 %>
+    <div class="space-y-10 lg:space-y-12 max-w-6xl mx-auto">
+      <% [
+        { phase: "install", title: "先安装 · 检查不扣次", range: (0...3), columns: "lg:grid-cols-3 lg:max-w-none" },
+        { phase: "use", title: "开始使用 · 按问答回合计次", range: (3...5), columns: "lg:grid-cols-2 lg:max-w-[768px]" }
+      ].each do |group| %>
+        <section data-install-phase="<%= group[:phase] %>" aria-labelledby="install-phase-<%= group[:phase] %>" class="min-w-0">
+          <div class="flex items-center gap-4 mb-5 sm:mb-6">
+            <span class="h-px bg-line flex-1"></span>
+            <h3 id="install-phase-<%= group[:phase] %>" class="text-hl-16 sm:text-hl-18 font-semibold text-ink text-center"><%= group[:title] %></h3>
+            <span class="h-px bg-line flex-1"></span>
           </div>
-        <% end %>
-      </div>
+          <ol start="<%= group[:range].begin + 1 %>" class="grid grid-cols-1 <%= group[:columns] %> max-w-[560px] mx-auto gap-5 lg:gap-6 list-none p-0">
+            <% group[:range].each do |i| %>
+              <% step = install_steps[i] %>
+              <li data-install-step="<%= i + 1 %>" class="hl-card overflow-hidden min-w-0 h-full">
+                <div class="aspect-video bg-bg-mute flex items-center justify-center border-b border-line-soft">
+                  <% if (shot = ai_assistant_screenshot_url(i)) %>
+                    <%= image_tag shot, alt: "步骤 #{i + 1}：#{step[:title]}", width: 960, height: 540, class: "w-full h-full object-contain" %>
+                  <% end %>
+                </div>
+                <div class="p-5">
+                  <div class="flex items-center gap-3 mb-2">
+                    <span class="w-7 h-7 shrink-0 flex items-center justify-center bg-ink text-white text-hl-12 rounded font-medium" aria-hidden="true"><%= format("%02d", i + 1) %></span>
+                    <h4 class="text-hl-16 font-semibold text-ink"><%= step[:title] %></h4>
+                  </div>
+                  <p class="text-hl-14 text-muted leading-relaxed"><%= step[:desc] %></p>
+                </div>
+              </li>
+            <% end %>
+          </ol>
+        </section>
+      <% end %>
+    </div>
 
-      <%# 圆点指示器 %>
-      <div class="flex justify-center gap-2 mt-6">
-        <% install_steps.each_with_index do |_, i| %>
-          <button type="button" data-carousel-target="dot" data-action="click->carousel#select" data-index="<%= i %>"
-                  class="w-2 h-2 rounded-full transition-colors <%= i == 0 ? 'bg-ink' : 'bg-line' %>"
-                  aria-label="跳到第 <%= i + 1 %> 步"></button>
-        <% end %>
-      </div>
+    <div class="text-center mt-8">
+      <%= link_to ai_install_cta_label, ai_install_destination_path, class: "hl-btn hl-btn-line" %>
     </div>
 
     <p class="text-center text-hl-12 text-muted-4 mt-8">⚠️ 安全提示：Key 是你的账号专属凭证，仅用于本地配置，请勿泄露给他人。若 Key 泄露，登录个人中心点击「重新生成」立即更换。</p>

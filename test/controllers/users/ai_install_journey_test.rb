@@ -162,19 +162,30 @@ class Users::AiInstallJourneyTest < ActionDispatch::IntegrationTest
   test "公开五步均使用本地原创示意图，保留教程和宣传视频且不展示Key或自动调用" do
     get ai_assistant_path
     assert_response :success
-    assert_select "#install [data-carousel-card]", count: 5
-    assert_select "#install [data-carousel-card] img", count: 5
+    assert_select "#install [data-controller='carousel'], #install [data-carousel-card], #install [data-carousel-target]", count: 0
+    assert_select "#install [data-install-phase]", count: 2
+    assert_select "#install [data-install-phase='install'] h3", text: "先安装 · 检查不扣次", count: 1
+    assert_select "#install [data-install-phase='use'] h3", text: "开始使用 · 按问答回合计次", count: 1
+    assert_select "#install [data-install-phase='install'] ol[start='1'] > li[data-install-step]", count: 3
+    assert_select "#install [data-install-phase='use'] ol[start='4'] > li[data-install-step]", count: 2
+    assert_equal %w[1 2 3 4 5], css_select("#install [data-install-step]").map { |step| step["data-install-step"] }
+    assert_select "#install [data-install-step] img", count: 5
     titles = ["找到个人中心的 AI 安装区", "复制「安装提示词」", "在兼容客户端安装", "主动提交第一个学习问题", "AI 生成回答"]
-    css_select("#install [data-carousel-card] img").each_with_index do |image, i|
+    css_select("#install [data-install-step] img").each_with_index do |image, i|
       filename = format("installation-%02d", i + 1)
       assert_match(%r{\A/assets/ai-assistant/#{filename}-[a-f0-9]+\.svg\z}, image["src"])
       assert_equal "步骤 #{i + 1}：#{titles[i]}", image["alt"]
+      assert_equal "960", image["width"]
+      assert_equal "540", image["height"]
       svg = Rails.root.join("app/assets/images/ai-assistant/#{filename}.svg").read
       assert_match(/width="960"/, svg)
       assert_match(/height="540"/, svg)
       refute_match(/\bhl_[0-9a-f]{16}\b/i, svg)
       refute_match(/<script\b|\son\w+=|(?:xlink:)?href=["']https?:/i, svg)
     end
+    fifth_svg = Rails.root.join("app/assets/images/ai-assistant/installation-05.svg").read
+    assert_includes fifth_svg, "市场调研"
+    refute_includes fifth_svg, "不预判市场"
     %w[8D2890EF768740C7AC3A8FCCCF80FA6B 853F8F7E3A174E8B8ED7E7E5393E4811 F1203A6EBFDB4C6CA2EBCBDAD8E5EF98 EC6F98955CB44FA28EFAD228976CF1CE BEAFD8880C3645AF9C54563C16D3B47C].each do |old_image|
       refute_includes response.body, old_image
     end

@@ -19,14 +19,14 @@ class VisitorJourneyTest < ActionDispatch::IntegrationTest
   test "未登录教程注册后直达个人中心安装区，已登录直接复制提示词" do
     get ai_assistant_path
     assert_response :success
-    assert_select "a[href=?]", signup_install_path, text: "免费体验 AI（15 次）", count: 2
+    assert_select "a[href=?]", signup_install_path, text: "免费体验 AI（15 次）", count: 3
     assert_select "a[href='#install']", text: "查看安装方法 ↓"
     assert_select "#install", text: /Codex/
 
     sign_in users(:one)
     get ai_assistant_path
     assert_response :success
-    assert_select "a[href=?]", profile_install_path, text: "去复制安装提示词", count: 2
+    assert_select "a[href=?]", profile_install_path, text: "去复制安装提示词", count: 3
     assert_select "a", text: "免费体验 AI（15 次）", count: 0
 
     get users_profile_path
