@@ -196,13 +196,14 @@
         </div>
 
         <%# AI 投研助手 API Key（T7 Phase3：开放给所有用户，完整展示 + 复制 + 安装提示词） %>
-        <div class="bg-bg-soft rounded p-4 sm:p-5">
+        <div id="ai-install" class="bg-bg-soft rounded p-4 sm:p-5 scroll-mt-20">
           <div class="flex items-center justify-between mb-3">
             <span class="text-hl-12 text-muted-4">AI 投研助手 API Key</span>
-            <% if @api_keys.any? %>
-              <%= link_to "购买套餐充值", plans_path, class: "text-hl-12 text-profit font-medium hover:underline" %>
+            <% if @api_keys.any? && !current_user.is_member? %>
+              <%= link_to "查看会员权益", plans_path, class: "text-hl-12 text-profit font-medium hover:underline" %>
             <% end %>
           </div>
+          <p class="text-hl-13 text-muted mb-4">复制下方的安装提示词，打开兼容的 AI 客户端（如 Codex），粘贴并发送。安装遇到问题，请查看 <%= link_to "AI 使用教程", ai_assistant_path(anchor: "install"), class: "text-link hover:text-link-hover" %>。</p>
           <% if @api_keys.any? %>
             <div class="space-y-4">
               <% @api_keys.each do |key| %>
@@ -241,7 +242,7 @@
             <p class="text-hl-11 text-muted-4 mt-3">Key 是你的付费凭证，请勿泄露给他人；如泄露请点击上方「重新生成」立即更换，旧 Key 即刻失效。</p>
           <% else %>
             <span class="text-hl-13 text-muted-3">暂无 API Key。</span>
-            <%= link_to "去购买 AI 投研助手套餐", plans_path, class: "text-hl-13 text-profit font-medium hover:underline ml-1" %>
+            <%= link_to "查看 AI 使用教程", ai_assistant_path, class: "text-hl-13 text-link hover:text-link-hover ml-1" %>
           <% end %>
         </div>
 

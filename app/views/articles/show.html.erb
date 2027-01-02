@@ -29,6 +29,18 @@
       <% end %>
     </div>
 
+    <%# AI 实操视频附件保留自主搭建内容；现成助手体验为单独选择，仅限已发布公开附件。 %>
+    <% if @article.published? && @article.public? && [7, 8].include?(@article.id) %>
+      <aside class="hl-card p-6 sm:p-7 mb-6">
+        <h2 class="text-hl-15 font-semibold text-ink mb-2">给跟着视频操作的新朋友</h2>
+        <p class="text-hl-14 text-muted leading-relaxed mb-4">想体验视频中那套 HOLDLE 策略？可以直接使用现成的 HOLDLE-AI 助手（新注册账号可获 15 次体验），无需从零搭建自己的知识库。想搭自己的方法或数字大脑，继续照本文操作即可。安装现成助手时，以现行 AI 助手教程和个人中心安装提示词为准。</p>
+        <div class="flex flex-wrap gap-3">
+          <%= link_to ai_install_cta_label, ai_install_destination_path, class: "hl-btn hl-btn-primary" %>
+          <%= link_to "查看现行 AI 教程", ai_assistant_path, class: "hl-btn hl-btn-line" %>
+        </div>
+      </aside>
+    <% end %>
+
     <%# Markdown 内容 %>
     <div class="hl-card p-6 sm:p-8 mb-6">
       <article class="prose prose-gray max-w-none

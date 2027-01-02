@@ -12,7 +12,7 @@ class OnboardingsController < ApplicationController
     current_user.update!(onboarded_at: Time.current) unless preview_mode?
 
     case params[:target]
-    when "profile" then redirect_to users_profile_path
+    when "profile" then redirect_to users_profile_path(anchor: "ai-install")
     when "courses" then redirect_to courses_path
     else redirect_to root_path # 含 "skip" 与非法值，一律回首页
     end

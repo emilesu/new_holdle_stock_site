@@ -3,7 +3,7 @@
 
 <%# 安装 5 步数据（截图 URL 来自 AiAssistantHelper 配置，未填则显示占位） %>
 <% install_steps = [
-  { title: "找到并点击「个人中心」", desc: "登录 holdle.com，右上角进入个人中心" },
+  { title: "进入个人中心的 AI 安装区", desc: "登录 holdle.com，进入个人中心的 AI 投研助手安装区" },
   { title: "复制「安装提示词」", desc: "页面已把你的专属 Key 自动嵌入，一键复制，不用手动填" },
   { title: "粘贴给 AI，发送安装", desc: "打开你常用的 AI 工具（codex/Claude/WorkBuddy等），粘贴发送；AI 自动完成 MCP 配置 + 数据脚本安装" },
   { title: "输入问题，开始使用", desc: "例如「按照HOLDLE的方法？帮我分析一下贵州茅台最近表现。」" },
@@ -22,7 +22,13 @@
       <p class="text-hl-14 text-muted leading-relaxed mb-8">
         HOLDLE AI 投研助手，是基于 HOLDLE 方法论知识库的智能问答服务。接进你常用的 AI 工具（Codex / Trae / Claude Desktop / WorkBuddy / DeepSeek Harness 等），在学习、分析、实践 HOLDLE 方法的过程中，可随时向它提问。
       </p>
-      <%= link_to "查看安装方法 ↓", "#install", class: "hl-btn hl-btn-primary" %>
+      <% unless user_signed_in? %>
+        <p class="text-hl-14 text-muted-3 mb-4">注册即获 15 次免费体验，无需先购买会员。安装检查不扣次数。</p>
+      <% end %>
+      <div class="flex flex-wrap gap-3">
+        <%= link_to ai_install_cta_label, ai_install_destination_path, class: "hl-btn hl-btn-primary" %>
+        <%= link_to "查看安装方法 ↓", "#install", class: "hl-btn hl-btn-line" %>
+      </div>
     </div>
 
     <%# 右栏视频区块（封面占位 → 点击注入 B站 iframe；视频未发布时仅显示「制作中」） %>
@@ -68,13 +74,16 @@
 </section>
 
 <%# ========== Section 2 · 安装方法（5 步横滑卡片组） ========== %>
-<section id="install" class="border-b border-line bg-bg-soft">
+<section id="install" class="border-b border-line bg-bg-soft scroll-mt-20">
   <div class="container-hl py-16">
     <div class="text-center max-w-2xl mx-auto mb-10">
       <span class="label-en">INSTALLATION</span>
       <h2 class="text-hl-22 font-semibold text-ink mb-3">安装方法</h2>
-      <p class="text-hl-14 text-muted-3 mb-3">简单 5 步，2 分钟。复制一段提示词，自动配置安装。</p>
-      <p class="text-hl-14 text-muted">安装过程非常丝滑—— <span class="text-ink font-medium">让AI挂上HOLDLE大脑</span>。</p>
+      <p class="text-hl-14 text-muted-3 mb-3">复制个人中心的安装提示词，发送给支持 MCP 且能安装配套脚本的 AI 客户端（如 Codex、Trae、Claude Desktop、WorkBuddy、DeepSeek Harness）。</p>
+      <% unless user_signed_in? %>
+        <p class="text-hl-14 text-muted mb-3">注册即可领取 15 次免费体验，再按下面步骤安装。</p>
+      <% end %>
+      <%= link_to ai_install_cta_label, ai_install_destination_path, class: "hl-btn hl-btn-primary" %>
     </div>
 
     <div data-controller="carousel" class="relative">

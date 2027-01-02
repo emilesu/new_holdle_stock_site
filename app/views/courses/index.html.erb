@@ -3,9 +3,13 @@
 <% set_page_keywords "投资课程,交易系统,股票分析,金字塔评分,财务分析" %>
 <div class="py-8 md:py-16">
   <div class="container-narrow-flush">
+    <div class="flex flex-wrap items-center justify-between gap-3 mb-5 px-6 md:px-0">
+      <p class="text-hl-14 text-muted">第 1–6 章基础课程免费开放，第 7 章进阶课程为学员及会员权益。</p>
+      <%= link_to "直接查看课程目录 ↓", "#course-directory", class: "hl-btn hl-btn-line" %>
+    </div>
     <%= render "foreword_letter" %>
 
-    <div class="grid grid-cols-1 gap-6 md:gap-4 mt-6 md:mt-8">
+    <div id="course-directory" class="grid grid-cols-1 gap-6 md:gap-4 mt-6 md:mt-8 scroll-mt-20">
       <% @courses.each do |course| %>
         <% lessons = course.lessons.select(&:published?).sort_by { |l| [l.sort_num, l.id] } %>
         <div class="hl-card overflow-hidden">

@@ -14,6 +14,10 @@
       股票 是将<strong class="text-profit">正确价值观</strong>变现的最好<strong class="text-profit">工具</strong>
     </h1>
     <p class="mt-10 md:mt-14 text-hl-18 text-muted-5 tracking-wide-2">HOLD LE 投资交易课</p>
+    <div class="mt-8 flex flex-wrap justify-center items-center gap-3">
+      <%= link_to "了解 AI 投研助手", ai_assistant_path, class: "hl-btn hl-btn-invert" %>
+      <%= link_to "从免费课程开始", courses_path(anchor: "course-directory"), class: "inline-flex items-center justify-center border border-white rounded px-4 py-2.5 text-hl-13 text-white hover:bg-white/10 transition-colors" %>
+    </div>
   </div>
 </section>
 
@@ -405,7 +409,7 @@
     </p>
     <div class="flex flex-wrap gap-3">
       <%= link_to "了解 AI 助手", ai_assistant_path, class: "hl-btn hl-btn-primary" %>
-      <%= link_to "从免费课程开始", courses_path, class: "hl-btn hl-btn-line" %>
+      <%= link_to "从免费课程开始", courses_path(anchor: "course-directory"), class: "hl-btn hl-btn-line" %>
     </div>
   </div>
 </section>

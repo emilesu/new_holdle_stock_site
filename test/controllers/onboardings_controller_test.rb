@@ -66,7 +66,7 @@ class OnboardingsControllerTest < ActionDispatch::IntegrationTest
     user = create_new_user
     sign_in user
     post onboarding_complete_path, params: { target: "profile" }
-    assert_redirected_to users_profile_path
+    assert_redirected_to users_profile_path(anchor: "ai-install")
     assert user.reload.onboarded_at.present?
   end
 
@@ -97,7 +97,7 @@ class OnboardingsControllerTest < ActionDispatch::IntegrationTest
     original = @admin.onboarded_at
     sign_in @admin
     post onboarding_complete_path, params: { target: "profile", preview: "1" }
-    assert_redirected_to users_profile_path
+    assert_redirected_to users_profile_path(anchor: "ai-install")
     assert_equal original, @admin.reload.onboarded_at
   end
 

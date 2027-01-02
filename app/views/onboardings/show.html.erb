@@ -41,11 +41,11 @@
       <%# 引导一：领 15 次 → 配置 AI 投研助手 %>
       <div class="hl-card hl-card-hover p-7 flex flex-col">
         <span class="text-hl-11 text-muted-5 tracking-wide-2 font-medium mb-4">OPTION 1</span>
-        <h2 class="text-hl-16 font-semibold text-ink mb-4">领 15 次，配置 AI 投研助手</h2>
+        <h2 class="text-hl-16 font-semibold text-ink mb-4">配置 AI 投研助手</h2>
         <ul class="space-y-3 mb-7 flex-1 text-hl-13 text-muted">
           <li class="relative pl-4 list-dot">15 次免费体验已自动到账</li>
-          <li class="relative pl-4 list-dot">去个人中心复制你的专属 Key</li>
-          <li class="relative pl-4 list-dot">用 Key 配置 AI 投研助手，开始提问</li>
+          <li class="relative pl-4 list-dot">去个人中心复制你的安装提示词（已含专属 Key）</li>
+          <li class="relative pl-4 list-dot">粘贴至兼容 AI 客户端（如 Codex）并发送，安装后开始提问</li>
         </ul>
         <%= button_to "去配置 AI 投研助手", onboarding_complete_path, method: :post,
               params: @preview ? { target: "profile", preview: "1" } : { target: "profile" },
