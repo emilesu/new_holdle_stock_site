@@ -109,6 +109,15 @@ class Users::AiInstallJourneyTest < ActionDispatch::IntegrationTest
     assert_select "#ai-install [data-ai-key-state=active]", text: /剩余 0 次/
     assert_select "#ai-install [data-ai-install-prompt]", count: 1
     assert_equal 0, key.reload.quota_remaining
+    assert_select "#ai-install [data-ai-first-question]", count: 0
+    assert_select "#ai-install [data-ai-quota-exhausted]", text: /当前不能开始新的问答/
+    assert_select "#ai-install [data-ai-quota-exhausted] a[href=?]", plans_path, count: 1
+
+    key.update!(quota_remaining: nil, quota_total: nil)
+    get users_profile_path
+    assert_response :success
+    assert_select "#ai-install [data-ai-first-question] > p", text: QUESTION
+    assert_select "#ai-install [data-ai-quota-exhausted]", count: 0
   end
 
   test "基础安装提示词固定官方完整发布版本，明确仅检查连接且两普通工具共用完整问题和UUID" do

@@ -1,6 +1,6 @@
 <% set_page_title "支付成功" %>
 
-<%# 支付成功落地页：展示 Key 在哪 + 怎么用（安装提示词暂仅 admin 可见，与 profile 一致） %>
+<%# 支付成功落地页：与个人中心相同，完整匹配的 Key 才可复制；GET 不再生。 %>
 <% plan = Plan.find_by(plan_code: @order.plan_code) %>
 
 <section class="bg-bg-soft min-h-screen">
@@ -52,20 +52,36 @@
           </div>
         </div>
 
-        <%# Key 展示 + 复制 %>
-        <% if @api_key %>
-          <div class="mb-6">
-            <div class="flex items-center justify-between mb-2">
-              <span class="text-hl-12 text-muted-4">你的专属 Key（用于配置 AI 投研助手）</span>
-            </div>
-            <div class="border border-line rounded px-4 py-3 bg-white" data-controller="copy">
-              <div class="flex items-center justify-between gap-3">
-                <span data-copy-target="source" class="text-hl-13 font-mono font-medium text-ink break-all"><%= @api_key.key_plaintext.presence || "#{@api_key.key_prefix}…" %></span>
-                <button type="button" data-action="copy#copy" data-copy-label="复制 Key"
-                        class="hl-btn hl-btn-line px-3 py-1.5 text-hl-12 shrink-0">复制 Key</button>
+        <% plain_key = @api_key && installable_api_key_plaintext(@api_key) %>
+        <% if plain_key %>
+          <div class="mb-6 bg-bg-soft border border-line rounded p-4 sm:p-5 min-w-0">
+          <div data-controller="copy" data-ai-install-prompt class="space-y-3">
+            <h3 class="text-hl-15 font-semibold text-ink">复制安装提示词</h3>
+            <p class="text-hl-13 text-muted">提示词已含专属 Key。请仅粘贴给你信任的电脑端 AI 客户端，并发送这段安装指令。</p>
+            <button type="button" data-action="copy#copy" data-copy-label="复制安装提示词" class="hl-btn hl-btn-primary w-full sm:w-auto text-center">复制安装提示词</button>
+            <details data-copy-target="fallback" class="border-t border-line-soft pt-3">
+              <summary class="cursor-pointer text-hl-13 text-muted hover:text-ink">展开安装提示词 · 手动复制</summary>
+              <label class="block text-hl-12 text-muted-3 mt-3 mb-1.5">含专属 Key，请勿截图、分享或公开。</label>
+              <textarea readonly rows="12" data-copy-target="source" aria-label="完整安装提示词" class="w-full bg-white border border-line rounded px-3 py-2 text-hl-12 text-muted font-mono leading-relaxed focus:outline-none focus:border-ink"><%= install_prompt(plain_key) %></textarea>
+            </details>
+            <p hidden role="status" aria-live="polite" data-copy-target="message" class="text-hl-12 text-muted-3"></p>
+          </div>
+          <div class="mt-4 pt-3 border-t border-line-soft" data-controller="copy" data-ai-technical-key>
+            <details data-copy-target="fallback">
+              <summary class="cursor-pointer text-hl-12 text-muted-3 hover:text-ink">技术用 Key · 谨慎展开</summary>
+              <label class="block text-hl-12 text-muted-3 mt-3 mb-1.5">完整 Key（仅用于安全本地配置）</label>
+              <div class="flex flex-wrap gap-2 items-start">
+                <textarea readonly rows="1" data-copy-target="source" aria-label="完整技术 Key" class="min-w-0 w-full sm:flex-1 bg-white border border-line rounded px-3 py-2 text-hl-13 text-ink font-mono focus:outline-none focus:border-ink"><%= plain_key %></textarea>
+                <button type="button" data-action="copy#copy" data-copy-label="复制 Key" class="hl-btn hl-btn-line px-3 py-2 text-hl-12">复制 Key</button>
               </div>
-            </div>
-            <p class="text-hl-11 text-muted-4 mt-2">Key 请勿分享给他人；泄露可在个人中心自助重新生成，旧 Key 立即失效。</p>
+            </details>
+            <p hidden role="status" aria-live="polite" data-copy-target="message" class="text-hl-12 text-muted-3 mt-2"></p>
+          </div>
+          </div>
+        <% elsif @api_key %>
+          <div class="mb-6 bg-bg-soft rounded px-5 py-4">
+            <h3 class="text-hl-15 font-semibold text-ink mb-2">暂时无法复制安装提示词</h3>
+            <p class="text-hl-13 text-muted leading-relaxed">本站未能读取与当前 Key 匹配的完整明文。旧 Key 可能仍可在已配置的客户端正常使用；如确实需要完整新 Key，请在个人中心确认后重新生成，旧 Key 届时立即失效。</p>
           </div>
         <% else %>
           <div class="mb-6 bg-bg-soft rounded px-5 py-4 text-center">
@@ -73,26 +89,9 @@
           </div>
         <% end %>
 
-        <%# 安装提示词（v1.39.0 起对所有用户开放，与 profile 一致） %>
-        <% if @api_key %>
-          <details class="mb-6 border border-line rounded overflow-hidden" open>
-            <summary class="px-5 py-3 text-hl-13 font-medium text-ink cursor-pointer select-none">
-              安装提示词（复制后粘贴给你的 AI 工具）
-            </summary>
-            <div class="px-5 pb-5 pt-1" data-controller="copy">
-              <div class="flex items-center justify-between mb-2">
-                <span class="text-hl-12 text-muted-4">复制到 Trae / Claude / Cursor 等工具</span>
-                <button type="button" data-action="copy#copy" data-copy-label="复制提示词"
-                        class="hl-btn hl-btn-line px-3 py-1.5 text-hl-12">复制提示词</button>
-              </div>
-              <textarea readonly rows="20" data-copy-target="source" class="w-full bg-bg-soft border border-line rounded px-4 py-3 text-hl-12 text-muted font-mono leading-relaxed focus:outline-none"><%= install_prompt(@api_key.key_plaintext) %></textarea>
-            </div>
-          </details>
-        <% end %>
-
         <%# 引导按钮 %>
         <div class="flex flex-col gap-3">
-          <%= link_to "前往个人中心", users_profile_path, class: "hl-btn hl-btn-primary block w-full text-center py-3" %>
+          <%= link_to "前往个人中心", users_profile_path(anchor: "ai-install"), class: "hl-btn hl-btn-primary block w-full text-center py-3" %>
           <%= link_to "看使用教程", ai_assistant_path, class: "hl-btn hl-btn-line block w-full text-center py-3" %>
         </div>
       </div>

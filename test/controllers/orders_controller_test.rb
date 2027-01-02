@@ -94,6 +94,13 @@ class OrdersControllerTest < ActionDispatch::IntegrationTest
     assert_match "安装提示词", response.body
     assert_match "ai.holdle.com/mcp", response.body
     assert_match "使用规则（必须遵守）", response.body
+    assert_select "[data-ai-install-prompt] > button", text: "复制安装提示词", count: 1
+    assert_select "[data-ai-install-prompt] details:not([open]) textarea", text: /#{Regexp.escape(plain)}/
+    assert_select "[data-ai-technical-key] details:not([open]) textarea", text: plain
+    assert_select "[data-ai-install-prompt] details[open], [data-ai-technical-key] details[open]", count: 0
+    assert_equal "private, no-store", response.headers["Cache-Control"]
+    assert_equal "no-referrer", response.headers["Referrer-Policy"]
+    assert_select "script[src*='clarity'], script[src*='hm.baidu']", count: 0
   end
 
   test "支付成功落地页：admin 可见安装提示词（含服务地址）" do
@@ -120,9 +127,8 @@ class OrdersControllerTest < ActionDispatch::IntegrationTest
     assert_match "请前往个人中心查看你的 Key", response.body
   end
 
-  test "支付成功落地页：明文缺失的 key 自动换新明文展示" do
-    # 模拟老 key 无明文（未 backfill）：创建时不传 key_plaintext
-    ApiKey.create!(
+  test "支付成功落地页：缺失明文、错误明文、不可解密明文不替换有效旧Key" do
+    key = ApiKey.create!(
       key_hash: Digest::SHA256.hexdigest("hl_old_plain"),
       key_prefix: "hl_oldxxx",
       user: users(:one),
@@ -131,16 +137,34 @@ class OrdersControllerTest < ActionDispatch::IntegrationTest
       quota_total: 20
     )
     order = users(:one).orders.create!(title: "尝鲜包", amount_cents: 500, plan_code: "starter", quota: 20, status: "paid")
+    original_hash = key.key_hash
 
-    get order_path(order)
-
-    assert_response :success
-    assert_match "支付成功，已自动开通", response.body
-    assert_no_match "hl_old", response.body # 旧 key 不应再出现
-
-    key = users(:one).api_keys.active.first
-    assert key.key_plaintext.present? # 已兜底换新明文
-    assert_match key.key_plaintext, response.body # 落地页展示新明文
+    [nil, "incorrect_synthetic_plaintext", :corrupt].each do |plain|
+      if plain == :corrupt
+        # Write invalid encrypted storage directly; do not let Rails encrypt it anew.
+        ApiKey.connection.execute(%Q{UPDATE api_keys SET key_plaintext = '{"p":"!!!!","h":{}}' WHERE id = #{key.id.to_i}})
+        assert_raises(ActiveRecord::Encryption::Errors::Decryption) { key.reload.key_plaintext }
+      else
+        key.update!(key_plaintext: plain)
+      end
+      assert_no_difference ["ApiKey.count", "UsageLog.count"] do
+        get order_path(order)
+      end
+      assert_response :success
+      assert_match "支付成功，已自动开通", response.body
+      assert_match "旧 Key 可能仍可在已配置的客户端正常使用", response.body
+      assert_select "a[href=?]", users_profile_path(anchor: "ai-install"), count: 1
+      assert_select "[data-ai-install-prompt], [data-ai-technical-key]", count: 0
+      assert_select "button", text: "复制 Key", count: 0
+      assert_select "button", text: "复制安装提示词", count: 0
+      refute_includes response.body, "hl_old"
+      refute_includes response.body, "incorrect_synthetic_plaintext"
+      assert_equal original_hash, key.reload.key_hash
+      assert_equal 20, key.quota_remaining
+      assert_equal "active", key.status
+      assert_equal "paid", order.reload.status
+      assert_equal 500, order.amount_cents
+    end
   end
 
   test "未支付订单仍渲染支付页（回归）" do

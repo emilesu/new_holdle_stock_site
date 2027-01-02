@@ -98,8 +98,7 @@ class OrdersController < ApplicationController
     if @order.paid?
       # 支付成功落地页：展示 Key + 引导（回调 mark_as_paid! 已确保 Key 就绪）
       @api_key = current_user.api_keys.active.first
-      # 明文缺失兜底：老 key 无明文时换新明文，保证落地页可展示/复制（用户从未见过明文，旧明文无副作用）
-      @api_key&.regenerate_plaintext! if @api_key&.key_plaintext.blank?
+      # GET 仅显示状态；无法读取旧 Key 时只能由用户在个人中心明确确认重新生成。
       render :paid
     elsif @order.paypal?
       # PayPal 无收银台中间态页面（下单即跳 PayPal）：未完成支付时引导重新发起，避免落到扫码空页

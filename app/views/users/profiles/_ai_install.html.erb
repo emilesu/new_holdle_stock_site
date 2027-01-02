@@ -86,6 +86,7 @@
     </details>
   <% end %>
 
+  <% if active_keys.any? { |key| key.unlimited? || key.quota_remaining.to_i.positive? } %>
   <div class="border border-line rounded p-4 sm:p-5 min-w-0">
     <h3 class="text-hl-15 font-semibold text-ink mb-2">2. 安装完成，再亲自问第一个问题</h3>
     <p class="text-hl-13 text-muted leading-relaxed mb-3">安装检查不扣次数；只有你主动向客户端提交问答，才按现行问答回合计次。若尚无可用 Key，请先解决上方的安装问题。</p>
@@ -99,4 +100,10 @@
       <p hidden role="status" aria-live="polite" data-copy-target="message" class="text-hl-12 text-muted-3"></p>
     </div>
   </div>
+  <% elsif active_keys.any? %>
+    <div class="border border-line rounded p-4 sm:p-5 min-w-0" data-ai-quota-exhausted>
+      <h3 class="text-hl-15 font-semibold text-ink mb-2">当前不能开始新的问答</h3>
+      <p class="text-hl-13 text-muted leading-relaxed">你的可用 Key 已没有剩余问答次数，仍可安装或维护客户端配置，安装检查不扣次数。<%= link_to "查看会员权益", plans_path, class: "text-link hover:text-link-hover font-medium" %></p>
+    </div>
+  <% end %>
 </section>
