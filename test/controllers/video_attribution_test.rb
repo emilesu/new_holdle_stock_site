@@ -130,7 +130,11 @@ class VideoAttributionTest < ActionDispatch::IntegrationTest
 
   test "超过七日过期标记作未知，重新进入合法落地可获新标记" do
     land(FIRST)
+    assert request.session[VideoAttribution::SESSION_KEY].present?
     travel 7.days + 1.second
+    get ai_assistant_path
+    assert_response :success
+    refute request.session.key?(VideoAttribution::SESSION_KEY), "ordinary non-UTM visit must clear expired tag"
     signup("expired_tag@test.com")
     assert_unknown signup_row("expired_tag@test.com")
     delete destroy_user_session_path

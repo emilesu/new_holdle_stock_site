@@ -37,13 +37,18 @@ module VideoAttribution
   # Only after a successful HTML response from the explicitly allowed public landing routes.
   def capture(request:, response:, session:, public_article: false, now: Time.current)
     return unless enabled?(now: now)
+    # Expired/malformed tags must be cleaned even on a visit without marketing
+    # parameters, so ordinary active sessions do not retain them beyond TTL.
+    existing = valid_marker(session[SESSION_KEY], now: now)
+    clear(session) if session.key?(SESSION_KEY) && !existing
+
     return unless request.get? && response.status == 200 && response.media_type == "text/html"
     return unless PUBLIC_LANDINGS.include?(request.path) || (public_article && request.path.match?(/\A\/articles\/[0-9]+\z/))
     return if PREFETCH_HEADERS.any? { |header| request.headers[header].to_s.match?(/prefetch|prerender|preload/i) }
 
     tag = parse_tag(request.query_string)
     return unless tag
-    return if valid_marker(session[SESSION_KEY], now: now)
+    return if existing
 
     session[SESSION_KEY] = tag.merge("captured_at" => now.to_i)
   end
