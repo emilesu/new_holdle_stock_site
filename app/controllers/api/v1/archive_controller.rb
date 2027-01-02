@@ -31,6 +31,20 @@ module Api
         stock = find_stock
         return render_not_found unless stock
 
+        # v2 仅显式启用；原默认接口不改字段、取数或排序。
+        if params[:version] == "2"
+          begin
+            data = ArchiveFinancialsV2Service.new(stock, code: display_code(stock),
+                                                 period: params[:period], history: params[:history]).call
+          rescue ArchiveFinancialsV2Service::InvalidParameter => e
+            return render json: { success: false, error: e.message }, status: 400
+          end
+          return render json: { success: false, error: "无该期次年报数据" }, status: 404 unless data
+          return render json: { success: true, data: data }
+        elsif params[:version].present? && params[:version] != "1"
+          return render json: { success: false, error: "仅支持 version=1 或 2" }, status: 400
+        end
+
         indicator = annual_indicator_for(stock, params[:period])
         unless indicator
           return render json: { success: false, error: "无该期次年报数据" }, status: 404

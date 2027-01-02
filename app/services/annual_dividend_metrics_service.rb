@@ -4,19 +4,21 @@
 class AnnualDividendMetricsService
   YEAR_SQL = "EXTRACT(YEAR FROM ex_date)".freeze
 
-  def self.call(stock, years: nil)
-    new(stock).call(years)
+  def self.call(stock, years: nil, as_of: Date.current, strict_market: false)
+    new(stock, as_of: as_of, strict_market: strict_market).call(years)
   end
 
-  def initialize(stock)
+  def initialize(stock, as_of:, strict_market:)
     @stock = stock
+    @as_of = [as_of.to_date, Date.current].min
+    @strict_market = strict_market
     @currency = StockDividend.home_currency(stock.market)
   end
 
   def call(years)
-    completed = @stock.stock_dividends.where(implemented: true).where("ex_date < ?", Date.current.beginning_of_year)
+    completed = @stock.stock_dividends.where(implemented: true).where("ex_date < ?", @as_of.beginning_of_year)
     years = (years || completed.distinct.pluck(Arel.sql(YEAR_SQL)).map(&:to_i))
-            .select { |year| year.positive? && year < Date.current.year }.uniq.sort
+            .select { |year| year.positive? && year < @as_of.year }.uniq.sort
     return {} if years.empty?
 
     dates = Date.new(years.first, 1, 1)..Date.new(years.last, 12, 31)
@@ -38,9 +40,10 @@ class AnnualDividendMetricsService
                                     .where(stock_id: @stock.id, period_type: "annual", report_date: dates)
                                     .where(financial_reports: { stock_id: @stock.id, period_type: "annual" })
                                     .where("financial_reports.report_date = financial_indicators.report_date")
-                                    .where("financial_indicators.disclosed_at IS NULL OR financial_indicators.disclosed_at <= ?", Date.current)
-                                    .order("financial_indicators.report_date ASC", "financial_indicators.id ASC")
-                                    .index_by { |indicator| indicator.report_date.year }
+                                    .where("financial_indicators.disclosed_at IS NULL OR financial_indicators.disclosed_at <= ?", @as_of)
+    indicators = indicators.where(financial_indicators: { market: @stock.market }, financial_reports: { market: @stock.market }) if @strict_market
+    indicators = indicators.order("financial_indicators.report_date ASC", "financial_indicators.id ASC")
+                           .index_by { |indicator| indicator.report_date.year }
 
     years.index_with do |year|
       dps = totals[year]
