@@ -24,6 +24,9 @@ module DataSources
       latest = @today.year - 2
       target = ((latest - 4)..latest).map(&:to_s)
       return legacy unless years.last == target.last && (target - years).empty?
+      # Product-defined normal waiting period, not a legal filing deadline.
+      # From July 1 onward absent next-year annuals keep the previous logic.
+      return legacy if @today > Date.new(@today.year, 6, 30)
       return legacy unless complete_calendar_annuals?(target.map(&:to_i))
 
       target
@@ -38,8 +41,10 @@ module DataSources
       dates = years.map { |year| Date.new(year, 12, 31) }
       # An annual parent row for a newer year—even incomplete—or an unknown
       # date must not be disguised as "not yet published".
-      reports = @stock.financial_reports.where(period_type: "annual")
-                      .where("report_date IS NULL OR report_date >= ?", Date.new(years.first, 1, 1)).to_a
+      reports = FinancialReport.uncached do
+        @stock.financial_reports.where(period_type: "annual")
+              .where("report_date IS NULL OR report_date >= ?", Date.new(years.first, 1, 1)).to_a
+      end
       return false unless reports.size == dates.size && reports.map(&:report_date).sort_by { |d| d || Date.new(1, 1, 1) } == dates
       return false unless reports.all? do |r|
         r.stock_id == @stock.id && r.market == @stock.market &&
@@ -48,24 +53,30 @@ module DataSources
 
       # Published archive of the next fiscal year but absent/incomplete annual
       # financial rows is a known inconsistency, not a benign calendar rollover.
-      return false if @stock.quality_profiles.where(period: "#{@today.year - 1}年报")
-                            .where.not(published_version_no: nil).where.not(status: "withdrawn").exists?
+      next_published = QualityProfile.uncached do
+        @stock.quality_profiles.where(period: "#{@today.year - 1}年报")
+              .where.not(published_version_no: nil).where.not(status: "withdrawn").exists?
+      end
+      return false if next_published
 
       reports_by_date = reports.index_by(&:report_date)
       CHILDREN.all? do |association|
-        # Score assembly reads these same stock associations (or explicitly
-        # preloaded collections). Check the real rows and preloaded selection.
-        rows = relevant_annual_rows(@stock.public_send(association), years.first)
-        next false unless matching_rows?(rows, dates, reports_by_date, association)
-        preloaded = @stock.public_send("preloaded_#{association}")
-        if preloaded.present?
-          loaded_rows = relevant_annual_rows(preloaded, years.first)
-          next false unless matching_rows?(loaded_rows, dates, reports_by_date, association)
-          # The score must consume the same current factual records; stale or
-          # partial preloads fall back to the unchanged historical selection.
-          next false unless loaded_rows.sort_by(&:report_date).map(&:attributes) ==
-                            rows.sort_by(&:report_date).map(&:attributes)
+        # A Rails association and its explicit preload can both be stale.
+        # A scoped relation performs a fresh database read without resetting
+        # those caches; verify the actual collection the scorer will consume.
+        collection = @stock.public_send(association)
+        table = collection.klass.table_name
+        fresh = collection.klass.uncached do
+          collection.where(period_type: "annual")
+                    .where("#{table}.report_date IS NULL OR #{table}.report_date >= ?", Date.new(years.first, 1, 1)).to_a
         end
+        next false unless matching_rows?(fresh, dates, reports_by_date, association)
+
+        preloaded = @stock.public_send("preloaded_#{association}")
+        consumed = relevant_annual_rows(preloaded.presence || collection, years.first)
+        next false unless matching_rows?(consumed, dates, reports_by_date, association)
+        next false unless consumed.sort_by(&:report_date).map(&:attributes) ==
+                          fresh.sort_by(&:report_date).map(&:attributes)
         true
       end
     end
@@ -84,10 +95,11 @@ module DataSources
       rows.all? do |row|
         parent = reports_by_date[row.report_date]
         valid = parent && row.financial_report_id == parent.id &&
-                row.stock_id == @stock.id && row.market == @stock.market
+                row.stock_id == @stock.id && row.market == @stock.market &&
+                row.report_type == parent.report_type
         if valid && association == :financial_indicators
           disclosed = row.disclosed_at
-          valid = disclosed.nil? || (disclosed >= row.report_date && disclosed <= @today)
+          valid = disclosed.nil? || (disclosed > row.report_date && disclosed <= @today)
         end
         valid
       end

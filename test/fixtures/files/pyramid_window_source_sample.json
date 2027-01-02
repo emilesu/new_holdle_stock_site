@@ -1,5 +1,5 @@
 {
-  "description": "Read-only annual input snapshot for AM/AMPY window parity only; historical values may contain known source-concept issues. Not a correction or market-score expectation. Source snapshot SHA b7109fd292926f039f664742bd3d1f9474619fca5591ee0c1f48518d218c9269.",
+  "description": "Read-only annual input snapshot captured before the separate 2027-01-02 21:54 CST source-field correction for AM/AMPY window parity only; intentionally retains old input values and known source-concept issues. Not a correction or market-score expectation. Source snapshot SHA b7109fd292926f039f664742bd3d1f9474619fca5591ee0c1f48518d218c9269.",
   "stocks": [
     {
       "symbol": "AM",
