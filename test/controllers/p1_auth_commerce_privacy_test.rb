@@ -30,7 +30,7 @@ class P1AuthCommercePrivacyTest < ActionDispatch::IntegrationTest
     assert_response :success
     assert_no_external_tracking
     refute_includes response.body, "cdn.jsdelivr.net/npm/chart.js"
-    assert_equal "no-referrer", response.headers["Referrer-Policy"]
+    assert_equal "strict-origin", response.headers["Referrer-Policy"]
     assert_select 'meta[name="turbo-visit-control"][content="reload"]'
   end
 
@@ -42,7 +42,9 @@ class P1AuthCommercePrivacyTest < ActionDispatch::IntegrationTest
       refute_includes response.body, "cdn.jsdelivr.net/npm/chart.js"
       assert_select 'meta[name="turbo-visit-control"][content="reload"]'
       assert_select 'meta[name="turbo-cache-control"][content="no-cache"]'
-      assert_equal "no-referrer", response.headers["Referrer-Policy"]
+      assert_equal "strict-origin", response.headers["Referrer-Policy"]
+      assert_select 'meta[name="referrer"][content="strict-origin"]'
+      assert_select 'meta[name="referrer"][content="no-referrer"]', count: 0
     end
     sign_in users(:one)
     [users_profile_path, new_order_path(plan: "student_course")].each do |url|
@@ -55,6 +57,13 @@ class P1AuthCommercePrivacyTest < ActionDispatch::IntegrationTest
     get ai_assistant_path
     assert_response :success
     assert_no_external_tracking
+  end
+
+  test "JSON非HTML接口保留no-referrer且未授权不放行" do
+    post api_v1_mcp_precheck_path, params: { api_key: "synthetic-invalid", request_id: "synthetic-invalid" }, as: :json
+    assert_response :unauthorized
+    assert_equal "no-referrer", response.headers["Referrer-Policy"]
+    assert_includes response.headers["Cache-Control"], "no-store"
   end
 
   test "登录安装入口保留精确个人中心锚点，注册链接继续传递" do

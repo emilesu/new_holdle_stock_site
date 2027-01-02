@@ -34,7 +34,7 @@ class Users::AiInstallJourneyTest < ActionDispatch::IntegrationTest
     assert_select "#ai-install form[action=?][data-turbo-confirm]", users_regenerate_api_key_path, count: 1
     assert_match "安装检查不扣次数", response.body
     assert_equal "private, no-store", response.headers["Cache-Control"]
-    assert_equal "no-referrer", response.headers["Referrer-Policy"]
+    assert_equal "strict-origin", response.headers["Referrer-Policy"]
     assert_select "script[src*='clarity'], script[src*='hm.baidu']", count: 0
     assert_operator response.body.index('id="ai-install"'), :<, response.body.index("我的收藏</span>")
     original_hash = key.key_hash

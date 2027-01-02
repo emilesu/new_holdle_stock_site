@@ -4,6 +4,7 @@ class ApplicationController < ActionController::Base
     rescue_from Pundit::NotAuthorizedError, with: :user_not_authorized
 
     before_action :set_private_cache_headers
+    after_action :protect_non_html_referrer
     before_action :clear_video_tag_for_authenticated_user
     before_action :redirect_to_onboarding_if_needed
     after_action :capture_public_video_tag
@@ -120,7 +121,24 @@ class ApplicationController < ActionController::Base
     # 所有应用动态响应（含登录态、公网页、会员内容及重定向）默认禁止共享缓存。
     def set_private_cache_headers
         response.headers["Cache-Control"] = "private, no-store"
-        response.headers["Referrer-Policy"] = "no-referrer" unless public_analytics_request?
+        # Interactive HTML must allow the browser to send its real same-origin
+        # Origin on native POSTs (including OAuth, login, binding and payment).
+        # no-referrer causes Chrome Origin:null, which Rails correctly rejects.
+        # strict-origin exposes at most the site's origin; never the path/query.
+        unless public_analytics_request?
+          api_or_json = request.path.start_with?("/api/") || request.format.json?
+          response.headers["Referrer-Policy"] = api_or_json ? "no-referrer" : "strict-origin"
+        end
+    end
+
+    # Do not needlessly relax referrer on actual non-HTML responses, e.g. APIs.
+    # HTML and redirect/auto-submit forms keep strict-origin.
+    def protect_non_html_referrer
+        if response.headers["Referrer-Policy"] == "strict-origin" &&
+           response.media_type.present? &&
+           !%w[text/html application/xhtml+xml text/vnd.turbo-stream.html].include?(response.media_type)
+          response.headers["Referrer-Policy"] = "no-referrer"
+        end
     end
 
     # 仅无登录、明确公开的网站内容页加载第三方访问分析；不采集登录、私有 Key、

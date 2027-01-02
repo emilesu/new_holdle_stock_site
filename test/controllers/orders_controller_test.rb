@@ -99,7 +99,7 @@ class OrdersControllerTest < ActionDispatch::IntegrationTest
     assert_select "[data-ai-technical-key] details:not([open]) textarea", text: plain
     assert_select "[data-ai-install-prompt] details[open], [data-ai-technical-key] details[open]", count: 0
     assert_equal "private, no-store", response.headers["Cache-Control"]
-    assert_equal "no-referrer", response.headers["Referrer-Policy"]
+    assert_equal "strict-origin", response.headers["Referrer-Policy"]
     assert_select "script[src*='clarity'], script[src*='hm.baidu']", count: 0
   end
 

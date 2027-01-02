@@ -36,7 +36,7 @@ class Admin::VideoAttributionControllerTest < ActionDispatch::IntegrationTest
     get admin_video_attribution_path(days: 90)
     assert_response :success
     assert_equal "private, no-store", response.headers["Cache-Control"]
-    assert_equal "no-referrer", response.headers["Referrer-Policy"]
+    assert_equal "strict-origin", response.headers["Referrer-Policy"]
     assert_includes response.body, "investment_lab_01"
     assert_includes response.body, "选定区间"
     assert_includes response.body, "未采集，不视为零"

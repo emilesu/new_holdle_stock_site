@@ -35,7 +35,7 @@
       <% if sensitive_frontend_page? || !user_signed_in? %>
         <meta name="turbo-visit-control" content="reload">
       <% end %>
-      <meta name="referrer" content="no-referrer">
+      <meta name="referrer" content="strict-origin">
     <% end %>
 
     <%= render "shared/analytics" if analytics_public %>
