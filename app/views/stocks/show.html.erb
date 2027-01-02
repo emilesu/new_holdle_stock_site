@@ -477,6 +477,7 @@ document.addEventListener('turbo:load', function() {
 (function() {
   const STOCK_PARAM = '<%= @stock.to_param %>';
   const CACHE_TTL = 300000; // 5分钟缓存
+  const DIVIDEND_INDICATORS = new Set(["dividend_dps", "dividend_count", "dividend_yield", "dividend_payout"]);
   let chartInstance = null;
 
   // 初始化事件监听（兼容Turbo）
@@ -521,7 +522,9 @@ document.addEventListener('turbo:load', function() {
     modal.classList.add('opacity-100');
     modal.querySelector('.relative').classList.add('scale-100');
 
-    // 从缓存获取或调用API
+    document.getElementById('dividend-missing-note').classList.add('hidden');
+
+    // 从缓存获取或调用API（分红指标不缓存，保持与表格的最新来源一致）
     const cachedData = getCachedData(indicatorKey, scope);
     if (cachedData) {
       renderIndicatorModal(cachedData);
@@ -534,6 +537,7 @@ document.addEventListener('turbo:load', function() {
     
     fetch(url, {
       method: 'GET',
+      cache: DIVIDEND_INDICATORS.has(indicatorKey) ? 'no-store' : 'default',
       headers: {
         'Accept': 'application/json'
       }
@@ -565,6 +569,7 @@ document.addEventListener('turbo:load', function() {
   }
 
   function getCachedData(indicatorKey, scope) {
+    if (DIVIDEND_INDICATORS.has(indicatorKey)) return null;
     try {
       // v5 缓存 key：指标定义文案改版（分段 + 解读标准优化），升级 key 避免命中旧文案缓存
       const cacheKey = `indicator_${STOCK_PARAM}_${indicatorKey}_${scope}_v5`;
@@ -585,6 +590,7 @@ document.addEventListener('turbo:load', function() {
   }
 
   function cacheData(indicatorKey, scope, payload) {
+    if (DIVIDEND_INDICATORS.has(indicatorKey)) return;
     try {
       // v5 缓存 key：指标定义文案改版（分段 + 解读标准优化），升级 key 避免命中旧文案缓存
       const cacheKey = `indicator_${STOCK_PARAM}_${indicatorKey}_${scope}_v5`;
@@ -611,6 +617,11 @@ document.addEventListener('turbo:load', function() {
     document.getElementById('modal-title').textContent = data.indicator_name;
     document.getElementById('indicator-description').textContent = data.description || '暂无说明';
     document.getElementById('indicator-formula').textContent = data.formula || '暂无公式';
+
+    const missingNote = document.getElementById('dividend-missing-note');
+    const reasons = DIVIDEND_INDICATORS.has(data.indicator_key) ? (data.data_points || []).filter(p => p.reason) : [];
+    missingNote.classList.toggle('hidden', reasons.length === 0);
+    missingNote.textContent = reasons.length ? '缺失数据：' + reasons.map(p => p.label + '年：' + p.reason).join('；') : '';
 
     // 更新解读标准
     const interpretation = document.getElementById('indicator-interpretation');
@@ -656,7 +667,7 @@ document.addEventListener('turbo:load', function() {
 
     // 转换数值的辅助函数
     function convertValue(val) {
-      if (!val) return null;
+      if (val === null || val === undefined || val === "" || (!val && !DIVIDEND_INDICATORS.has(data.indicator_key))) return null;
       let v = parseFloat(val);
       if (isCashFlowIndicator) return v / 100000000;
       if (isAssetTurnover) return v * 100;
@@ -831,6 +842,8 @@ document.addEventListener('turbo:load', function() {
       </div>
 
       <p id="indicator-scope-note" class="hidden text-hl-13 text-muted-4 mb-4 md:mb-6">季报为报告期累计口径，不同期次的数值不可直接比较。点位颜色区分类型：蓝色=一季报、红色=中报、绿色=三季报。</p>
+
+      <p id="dividend-missing-note" class="hidden text-hl-13 text-muted-4 mb-4 leading-relaxed"></p>
 
       <div id="content-container" class="overflow-hidden">
         <div class="mb-4 md:mb-6">

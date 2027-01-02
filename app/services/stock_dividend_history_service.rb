@@ -2,7 +2,7 @@
 #
 # 口径（方案A：公告口径）：
 #   每股现金分红 = 当年各次已实施分红按公告币种金额直接相加（当年无送转穿插时与公告完全一致）
-#   股息率/派息率 = 读 financial_indicators 的 dividend_yield / payout_ratio（由 dividends:backfill_indicators 回填）
+#   股息率/派息率 = 用当年已实施同币种金额、12月不复权收盘价和同年真实年报EPS独立计算
 #   币种：每股分红合计只累加与股票交易币种一致的记录（港股美元分红原币种不入合计，但仍计次数）
 #   待实施 = 已公告未除权（A股/港股有预告数据；美股 Yahoo 无预告恒为空）
 class StockDividendHistoryService
@@ -24,16 +24,19 @@ class StockDividendHistoryService
     implemented_cash = cash_scope.where(implemented: true)
     pending_cash = cash_scope.where(implemented: false)
 
-    years = build_years(implemented_cash)
+    raw_implemented = @stock.stock_dividends.where(implemented: true)
+    years = build_years(raw_implemented)
+    metrics = AnnualDividendMetricsService.call(@stock, years: years)
     {
       years: years,
-      dps: sum_dps_by_year(implemented_cash, years),
+      # 历史无任何已实施事件的断档仍显示“0”（无记录），但有事件而无可用同币种金额时不能伪示0。
+      dps: years.index_with { |year| metrics[year][:recorded_events].zero? ? BigDecimal("0") : metrics[year][:dps] },
       count: count_by_year(implemented_cash, years),
       plans: plans_by_year(implemented_cash, years),
-      indicators: indicators_by_year(years),
+      indicators: metrics,
       current_year: current_year_summary(implemented_cash),
       pending: pending_summary(pending_cash),
-      empty: implemented_cash.none? && pending_cash.none?
+      empty: years.empty? && implemented_cash.none? && pending_cash.none?
     }
   end
 
@@ -52,14 +55,6 @@ class StockDividendHistoryService
 
     start_year = [first_year, Date.current.year - MAX_YEARS].max
     (start_year...Date.current.year).to_a
-  end
-
-  # 每股分红合计：只累加与交易币种一致的记录
-  def sum_dps_by_year(implemented, years)
-    sums = implemented.where(currency: @home_currency)
-                      .group(year_group_sql).sum(:cash_per_share)
-                      .transform_keys { |k| k.to_s.to_i }
-    years.index_with { |y| BigDecimal((sums[y] || 0).to_s) }
   end
 
   # 分红次数：所有有金额的事件（不限币种）
@@ -82,15 +77,6 @@ class StockDividendHistoryService
       summaries[year.to_i] << "#{plan}（每股 #{BigDecimal(cash.to_s)}）"
     end
     years.index_with { |y| summaries[y].join("；").presence }
-  end
-
-  # 股息率/派息率：读回填好的 financial_indicators 年报行（三元组按年报年份索引）
-  def indicators_by_year(years)
-    rows = FinancialIndicator.where(stock_id: @stock.id, period_type: "annual")
-                             .where.not(report_date: nil)
-                             .pluck(:report_date, :dividend_yield, :payout_ratio)
-    indexed = rows.index_by { |row| row.first.year }
-    years.index_with { |y| indexed[y] }
   end
 
   def current_year_summary(implemented)

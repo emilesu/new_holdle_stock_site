@@ -138,14 +138,20 @@ class StocksController < ApplicationController
       return
     end
     
-    # v5：指标定义文案改版（分段 + 解读标准优化），description/interpretation 变化，升级 key 使旧文案缓存失效
-    data = Rails.cache.fetch(
-      [@stock, :indicator_detail, :v5, indicator_key, scope, @stock.updated_at.to_i],
-      expires_in: 6.hours
-    ) do
-      fetch_indicator_detail(@stock, indicator_key, scope)
+    # 分红历史依赖独立更新的分红、月K和财报来源，不命中旧6小时缓存。
+    if DIVIDEND_INDICATOR_INFO.key?(indicator_key.to_sym)
+      response.headers["Cache-Control"] = "private, no-store"
+      data = fetch_indicator_detail(@stock, indicator_key, scope)
+    else
+      # v5：指标定义文案改版（分段 + 解读标准优化），description/interpretation 变化，升级 key 使旧文案缓存失效
+      data = Rails.cache.fetch(
+        [@stock, :indicator_detail, :v5, indicator_key, scope, @stock.updated_at.to_i],
+        expires_in: 6.hours
+      ) do
+        fetch_indicator_detail(@stock, indicator_key, scope)
+      end
     end
-    
+
     render json: { success: true, data: data }
   end
 
@@ -190,7 +196,7 @@ class StocksController < ApplicationController
   end
 
   def fetch_indicator_detail(stock, indicator_key, scope)
-    # 分红历史 4 指标：数据源是 stock_dividends/回填字段，不走 financial_indicators 指标管线
+    # 分红历史 4 指标：数据源是 stock_dividends / 当年12月不复权收盘价 / 真实年度报告EPS，不走 financial_indicators 指标管线
     if DIVIDEND_INDICATOR_INFO.key?(indicator_key.to_sym)
       return fetch_dividend_detail(stock, indicator_key)
     end
@@ -228,7 +234,7 @@ class StocksController < ApplicationController
   DIVIDEND_INDICATOR_INFO = {
     dividend_dps: {
       name: "每股现金分红", unit: "元/股",
-      description: "按除权日历年聚合的当年已实施现金分红合计（每股口径，币种为股票交易币种）。\n今年的「已实施」与「待实施」两列不参与趋势统计。",
+      description: "按除权日历年聚合的当年已实施的同交易币种、已解析现金分红合计（每股口径，不含其他币种金额，混币种时仅代表可比部分）。\n今年的「已实施」与「待实施」两列不参与趋势统计。",
       formula: "Σ 当年各次每股派息（美股已按拆股比例反算还原当年公告金额）"
     },
     dividend_count: {
@@ -238,13 +244,13 @@ class StocksController < ApplicationController
     },
     dividend_yield: {
       name: "股息率", unit: "%",
-      description: "按年末收盘价折算的当年分红回报率，用于横向比较持有回报。\n它回答的是「只靠分红，每年能拿回投资成本的百分之几」；未回填的年份显示空值。",
+      description: "用已结束日历年同交易币种的已实施、可解析每股分红，除以当年12月最后不复权收盘价。\n混币种时只计可比部分，不依赖年报；缺分红或12月收盘价显示空值。",
       formula: "当年每股分红合计 ÷ 当年末不复权收盘价 × 100",
       interpretation: { good: "3% 以上：现金回报较为可观", normal: "1%~3%：常规水平", poor: "长期接近 0：回报依赖股价上涨" }
     },
     dividend_payout: {
       name: "派息率", unit: "%",
-      description: "分红占当年盈利的比例，衡量分红的可持续性。\n比例适中说明回报与成长兼顾；长期超过 100% 意味着分红在吃老本，不可持续。亏损年分红（EPS ≤ 0）不计算。",
+      description: "分红占当年盈利的比例，衡量分红的可持续性。\n仅合计同交易币种的已实施、可解析分红；按同日历年年报基本EPS计算，美股等财年与日历年可能错位。年报币种未知时延续原EPS口径，明确不同则不换汇、不计算。\n年报未披露、EPS缺失或不大于0时留空。",
       formula: "当年每股分红合计 ÷ 当年年报基本每股收益 × 100",
       interpretation: { excellent: "30% 以下：留足再投入空间", good: "30%~70%：兼顾回报与成长", poor: "长期超过 100%：不可持续，需警惕" }
     }
@@ -259,7 +265,8 @@ class StocksController < ApplicationController
       {
         label: year.to_s,
         value: value,
-        formatted: format_dividend_value(value, indicator_key)
+        formatted: format_dividend_value(value, indicator_key),
+        reason: dividend_indicator_reason(history, indicator_key, year)
       }
     end
 
@@ -281,8 +288,17 @@ class StocksController < ApplicationController
     case indicator_key.to_sym
     when :dividend_dps then history[:dps][year]&.to_f
     when :dividend_count then history[:count][year]
-    when :dividend_yield then history[:indicators][year]&.dig(1)&.to_f
-    when :dividend_payout then history[:indicators][year]&.dig(2)&.to_f
+    when :dividend_yield then history[:indicators][year]&.dig(:dividend_yield)&.to_f
+    when :dividend_payout then history[:indicators][year]&.dig(:payout_ratio)&.to_f
+    end
+  end
+
+  def dividend_indicator_reason(history, indicator_key, year)
+    case indicator_key.to_sym
+    when :dividend_dps
+      history[:dps][year].nil? ? "无可用同交易币种分红金额" : nil
+    when :dividend_yield then history[:indicators][year]&.dig(:yield_reason)
+    when :dividend_payout then history[:indicators][year]&.dig(:payout_reason)
     end
   end
 

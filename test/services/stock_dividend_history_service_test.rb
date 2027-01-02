@@ -3,6 +3,7 @@ require "test_helper"
 # 分红历史聚合：年度合计（公告口径）、断档年份补 0、今年已实施/待实施、币种过滤
 class StockDividendHistoryServiceTest < ActiveSupport::TestCase
   setup do
+    travel_to Time.zone.local(2026, 12, 31, 12)
     @stock = Stock.create!(symbol: "00005.HK", name: "测试港股", market: "HK")
     create_dividend("2023-06-01", "2.0", "HKD", true, "每股派港币2元")
     create_dividend("2023-09-01", "1.0", "HKD", true, "每股派港币1元")
@@ -14,14 +15,16 @@ class StockDividendHistoryServiceTest < ActiveSupport::TestCase
     create_dividend("2026-12-18", "0.5", "HKD", false, "每股派港币0.5元")
   end
 
-  test "聚合：年度合计只算交易币种、断档年补0、今年与待实施分列" do
+  teardown { travel_back }
+
+  test "聚合：年度合计只算交易币种、未解析年留空、今年与待实施分列" do
     result = StockDividendHistoryService.call(@stock)
 
     assert_equal [2023, 2024, 2025], result[:years]
 
     assert_equal BigDecimal("3.0"), result[:dps][2023] # 2.0 + 1.0（USD 0.9 不入合计）
     assert_equal 3, result[:count][2023]               # 次数含 USD 事件
-    assert_equal BigDecimal("0"), result[:dps][2024]   # 断档年（仅解析失败行）显示 0
+    assert_nil result[:dps][2024]                     # 有未解析事件，不能显示为0
     assert_equal 0, result[:count][2024]
     assert_equal BigDecimal("3.0"), result[:dps][2025]
 

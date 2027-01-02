@@ -1,5 +1,5 @@
 <%# 分红历史卡：交互与四张财务表完全对齐（行点击弹窗 + 滚动阴影 + 右侧两列 md 固定） %>
-<%# 口径：每股现金分红按公告口径相加（除权日历年聚合）；股息率/派息率读 financial_indicators 回填字段 %>
+<%# 口径：每股现金分红按公告口径相加（除权日历年聚合）；股息率/派息率按独立可用来源实时计算 %>
 <%
   dps_by_year = history[:dps]
   count_by_year = history[:count]
@@ -43,7 +43,7 @@
           <tr class="cursor-pointer indicator-row financial-row" data-indicator="dividend_dps">
             <td class="px-6 py-3 text-hl-13 text-muted font-medium whitespace-nowrap sticky left-0 z-20 bg-white" data-hover-zone="annual">每股现金分红</td>
             <% years.each do |year| %>
-              <td class="w-hl-hero min-w-hl-hero px-4 py-3 text-right text-hl-13 text-ink" data-scope="annual" data-hover-zone="annual" title="<%= plans[year] %>"><%= format_dps.call(dps_by_year[year]) %></td>
+              <td class="w-hl-hero min-w-hl-hero px-4 py-3 text-right text-hl-13 text-ink" data-scope="annual" data-hover-zone="annual" title="<%= plans[year] || (dps_by_year[year].nil? ? "无可用同交易币种分红金额" : nil) %>"><%= format_dps.call(dps_by_year[year]) %></td>
             <% end %>
             <td class="w-30 min-w-30 px-4 py-3 text-right text-hl-13 text-ink md:sticky md:z-20 <%= market_col[:cell] %> md:shadow-[-6px_0_6px_-6px_rgba(0,0,0,0.12)] md:right-30" data-scope="annual" data-hover-zone="annual"><%= format_dps.call(current[:dps]) %></td>
             <td class="w-30 min-w-30 px-4 py-3 text-right text-hl-13 text-muted-2 md:sticky md:z-20 <%= market_col[:cell] %> md:right-0" data-scope="annual" data-hover-zone="annual" title="<%= pending[:count].zero? ? '该数据源无分红预告' : '已公告未除权的分红预告' %>"><%= pending_dps_text %></td>
@@ -59,7 +59,7 @@
           <tr class="cursor-pointer indicator-row financial-row" data-indicator="dividend_yield">
             <td class="px-6 py-3 text-hl-13 text-muted font-medium whitespace-nowrap sticky left-0 z-20 bg-white" data-hover-zone="annual">股息率(%)</td>
             <% years.each do |year| %>
-              <td class="w-hl-hero min-w-hl-hero px-4 py-3 text-right text-hl-13 text-muted-2" data-scope="annual" data-hover-zone="annual" title="当年每股分红 ÷ 当年末收盘价"><%= format_ratio.call(indicators[year]&.dig(1)) %></td>
+              <td class="w-hl-hero min-w-hl-hero px-4 py-3 text-right text-hl-13 text-muted-2" data-scope="annual" data-hover-zone="annual" title="<%= indicators[year][:yield_reason] || "当年同交易币种每股分红 ÷ 当年12月最后不复权收盘价" %>"><%= format_ratio.call(indicators[year][:dividend_yield]) %></td>
             <% end %>
             <td class="w-30 min-w-30 px-4 py-3 text-right text-hl-13 text-muted-2 md:sticky md:z-20 <%= market_col[:cell] %> md:shadow-[-6px_0_6px_-6px_rgba(0,0,0,0.12)] md:right-30" data-scope="annual" data-hover-zone="annual">-</td>
             <td class="w-30 min-w-30 px-4 py-3 text-right text-hl-13 text-muted-2 md:sticky md:z-20 <%= market_col[:cell] %> md:right-0" data-scope="annual" data-hover-zone="annual">-</td>
@@ -67,7 +67,7 @@
           <tr class="cursor-pointer indicator-row financial-row" data-indicator="dividend_payout">
             <td class="px-6 py-3 text-hl-13 text-muted font-medium whitespace-nowrap sticky left-0 z-20 bg-white" data-hover-zone="annual">派息率(%)</td>
             <% years.each do |year| %>
-              <td class="w-hl-hero min-w-hl-hero px-4 py-3 text-right text-hl-13 text-muted-2" data-scope="annual" data-hover-zone="annual" title="当年每股分红 ÷ 当年年报EPS"><%= format_ratio.call(indicators[year]&.dig(2)) %></td>
+              <td class="w-hl-hero min-w-hl-hero px-4 py-3 text-right text-hl-13 text-muted-2" data-scope="annual" data-hover-zone="annual" title="<%= indicators[year][:payout_reason] || "当年同交易币种每股分红 ÷ 当年年报基本EPS" %>"><%= format_ratio.call(indicators[year][:payout_ratio]) %></td>
             <% end %>
             <td class="w-30 min-w-30 px-4 py-3 text-right text-hl-13 text-muted-2 md:sticky md:z-20 <%= market_col[:cell] %> md:shadow-[-6px_0_6px_-6px_rgba(0,0,0,0.12)] md:right-30" data-scope="annual" data-hover-zone="annual">-</td>
             <td class="w-30 min-w-30 px-4 py-3 text-right text-hl-13 text-muted-2 md:sticky md:z-20 <%= market_col[:cell] %> md:right-0" data-scope="annual" data-hover-zone="annual">-</td>
@@ -75,5 +75,6 @@
         </tbody>
       </table>
     </div>
+    <p class="px-6 py-3 border-t border-line text-hl-12 text-muted-4 leading-relaxed">股息率按年末股价计算，派息率待当年年报披露后更新。仅统计同交易币种现金分红（混币种只计可比部分）；缺数据时显示“-”，点击指标看原因。</p>
   <% end %>
 </div>

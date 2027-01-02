@@ -1,6 +1,6 @@
 module DataSources
   # 年度股息率/派息率回填：把 stock_dividends 的年度每股分红写进 financial_indicators
-  # 的 dividend_yield / payout_ratio（详情页分红历史卡的第三/四行数据源）
+  # 的 dividend_yield / payout_ratio（与详情页实时计算共用口径，仅更新已有真实年报行）
   #
   # 口径近似：按除权日历年聚合每股分红，匹配 report_date 落在同一个日历年的年报行；
   # 美股财年（如 AAPL 9月底止）与日历年错位时 EPS 口径有偏差，属已知近似
@@ -41,32 +41,13 @@ module DataSources
 
       # 单只股票回填，返回更新的年报行数
       def backfill_stock(stock)
-        home_currency = StockDividend.home_currency(stock.market)
-        dps_by_year = stock.stock_dividends
-                           .where(implemented: true, currency: home_currency)
-                           .where.not(cash_per_share: nil)
-                           .group("EXTRACT(YEAR FROM ex_date)").sum(:cash_per_share)
-
         updated = 0
-        dps_by_year.each do |year_raw, dps|
-          year = year_raw.to_s.to_i
-          next if year <= 0
-
-          # 年末不复权收盘价（月K最后一根）；当年无月K则跳过该年
-          bar = stock.stock_monthly_bars
-                     .where(trade_date: Date.new(year, 1, 1)..Date.new(year, 12, 31))
-                     .order(:trade_date).last
-          next unless bar&.close&.positive?
-
-          # 年报行（report_date 落在该年的年报），股息率/派息率按年报口径写入
-          indicator = FinancialIndicator.where(stock_id: stock.id, period_type: "annual")
-                                        .where(report_date: Date.new(year, 1, 1)..Date.new(year, 12, 31))
-                                        .order(:report_date).last
+        AnnualDividendMetricsService.call(stock).each_value do |metrics|
+          indicator = metrics[:indicator]
           next unless indicator
 
-          dividend_yield = (dps / bar.close * 100).round(2)
-          payout = indicator.basic_eps&.positive? ? (dps / indicator.basic_eps * 100).round(2) : nil
-          indicator.update!(dividend_yield: dividend_yield, payout_ratio: payout)
+          # 两项指标独立可用；无足够输入时清除旧回填值，不新建财报。
+          indicator.update!(dividend_yield: metrics[:dividend_yield], payout_ratio: metrics[:payout_ratio])
           updated += 1
         end
         updated

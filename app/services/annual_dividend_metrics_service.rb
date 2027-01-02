@@ -1,0 +1,79 @@
+# Shared calendar-year metrics for the public dividend table and indicator backfill.
+# Only completed calendar years; cash uses the existing same-trading-currency
+# announcement basis, not converted foreign cash or pending/split-only events.
+class AnnualDividendMetricsService
+  YEAR_SQL = "EXTRACT(YEAR FROM ex_date)".freeze
+
+  def self.call(stock, years: nil)
+    new(stock).call(years)
+  end
+
+  def initialize(stock)
+    @stock = stock
+    @currency = StockDividend.home_currency(stock.market)
+  end
+
+  def call(years)
+    completed = @stock.stock_dividends.where(implemented: true).where("ex_date < ?", Date.current.beginning_of_year)
+    years = (years || completed.distinct.pluck(Arel.sql(YEAR_SQL)).map(&:to_i))
+            .select { |year| year.positive? && year < Date.current.year }.uniq.sort
+    return {} if years.empty?
+
+    dates = Date.new(years.first, 1, 1)..Date.new(years.last, 12, 31)
+    events = completed.where(ex_date: dates)
+    totals = events.where(currency: @currency).where.not(cash_per_share: nil)
+                   .group(YEAR_SQL).sum(:cash_per_share).transform_keys(&:to_i)
+    event_counts = events.group(YEAR_SQL).count.transform_keys(&:to_i)
+
+    # December only: never substitute November, adjusted prices, or a prior year.
+    prices = @stock.stock_monthly_bars.where(trade_date: dates)
+                   .where("EXTRACT(MONTH FROM trade_date) = 12")
+                   .order(:trade_date).pluck(:trade_date, :close)
+                   .to_h { |date, close| [date.year, close] }
+
+    # A real linked annual financial report, not quarter or fabricated annual row.
+    # Older records may lack disclosure dates/currency; retain the established
+    # EPS convention when unknown, but reject explicitly future or foreign EPS.
+    indicators = FinancialIndicator.joins(:financial_report).includes(:financial_report)
+                                    .where(stock_id: @stock.id, period_type: "annual", report_date: dates)
+                                    .where(financial_reports: { stock_id: @stock.id, period_type: "annual" })
+                                    .where("financial_reports.report_date = financial_indicators.report_date")
+                                    .where("financial_indicators.disclosed_at IS NULL OR financial_indicators.disclosed_at <= ?", Date.current)
+                                    .order("financial_indicators.report_date ASC", "financial_indicators.id ASC")
+                                    .index_by { |indicator| indicator.report_date.year }
+
+    years.index_with do |year|
+      dps = totals[year]
+      price = prices[year]
+      indicator = indicators[year]
+      cash_reason = if dps.nil?
+        event_counts[year].to_i.zero? ? "暂无当年已实施分红记录" : "无可用同交易币种分红金额（非交易币种或金额未解析）"
+      elsif dps.negative?
+        "当年同币种分红金额异常"
+      end
+      yield_reason = cash_reason || ("缺少有效的当年12月不复权收盘价" unless price&.positive?)
+      payout_reason = cash_reason || payout_missing_reason(indicator)
+      {
+        dps: cash_reason ? nil : dps,
+        recorded_events: event_counts[year].to_i,
+        indicator: indicator,
+        dividend_yield: yield_reason ? nil : (dps / price * 100).round(2),
+        payout_ratio: payout_reason ? nil : (dps / indicator.basic_eps * 100).round(2),
+        yield_reason: yield_reason,
+        payout_reason: payout_reason
+      }
+    end
+  end
+
+  private
+
+  def payout_missing_reason(indicator)
+    return "当年年报尚未披露或入库" unless indicator
+    currency = indicator.financial_report.currency.to_s.strip.upcase
+    return "年报币种与股票交易币种不同，未换算" if currency.present? && currency != @currency
+    return "当年年报基本每股收益未披露或缺失" if indicator.basic_eps.nil?
+    return "当年年报基本每股收益不大于0" unless indicator.basic_eps.positive?
+
+    nil
+  end
+end

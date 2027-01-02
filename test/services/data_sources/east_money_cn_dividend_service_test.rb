@@ -5,6 +5,7 @@ class EastMoneyCnDividendServiceTest < ActiveSupport::TestCase
   Service = DataSources::EastMoneyCnDividendService
 
   setup do
+    travel_to Time.zone.local(2026, 12, 1, 12)
     @stock = Stock.create!(symbol: "SH600803", name: "测试股", market: "CN")
     stub_fetch_data([
       { "EX_DIVIDEND_DATE" => "2026-12-18", "PRETAX_BONUS_RMB" => 256, "REPORT_DATE" => "2026-09-30 00:00:00", "IMPL_PLAN_PROFILE" => "10派256.00元(含税)" },
@@ -14,6 +15,7 @@ class EastMoneyCnDividendServiceTest < ActiveSupport::TestCase
   end
 
   teardown do
+    travel_back
     restore_fetch_data
     Service.remove_instance_variable(:@rows) if Service.instance_variable_defined?(:@rows)
   end
