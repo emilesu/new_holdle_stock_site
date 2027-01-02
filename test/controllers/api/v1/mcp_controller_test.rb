@@ -59,7 +59,7 @@ class Api::V1::McpControllerTest < ActionDispatch::IntegrationTest
     post api_v1_mcp_precheck_path, params: { api_key: plain, request_id: SecureRandom.uuid }, headers: @auth
 
     assert_response 402
-    assert_equal "次数已用完，请充值", response.parsed_body["error"]
+    assert_equal "免费体验次数已用完，可升级会员长期使用", response.parsed_body["error"]
   end
 
   test "precheck 停用 key 返回 403" do

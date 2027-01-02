@@ -24,7 +24,7 @@ module Api
                         retry_round && last&.tool_name == "holdle_history_replay" &&
                         last.round_id_source == UsageLog::ROUND_ID_SOURCE_CALLER &&
                         last.round_id == retry_round
-          return render json: { ok: false, error: "次数已用完，请充值" }, status: 402 unless same_replay
+          return render json: { ok: false, error: "免费体验次数已用完，可升级会员长期使用" }, status: 402 unless same_replay
         end
 
         # 预占：记录 usage_log（request_id 幂等；并发下唯一索引兜底，冲突则取已存在记录）

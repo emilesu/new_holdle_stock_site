@@ -179,4 +179,3 @@ class P1AuthCommercePrivacyTest < ActionDispatch::IntegrationTest
     OmniAuth::AuthHash.new(provider:"wechat_mobile",uid:openid,info:{nickname:"合成测试用户",image:nil},extra:{raw_info:{unionid:unionid}})
   end
 end
-
