@@ -2,7 +2,7 @@
 <div class="mb-6 flex flex-col sm:flex-row sm:items-end sm:justify-between gap-3">
   <div>
     <h1 class="text-hl-22 font-bold text-ink">视频来源统计</h1>
-    <p class="mt-1 text-hl-13 text-muted">同一新注册账号队列的首次 AI 使用与真实付款 · 站内汇总</p>
+    <p class="mt-1 text-hl-13 text-muted">同一新注册账号队列的首次 AI 工具成功调用与真实付款 · 站内汇总</p>
   </div>
   <div class="flex gap-2">
     <% VideoAttributionReport::DAYS.each do |days| %>
@@ -40,8 +40,8 @@
         <tr class="border-b border-line">
           <th class="px-4 py-3 text-left">来源 / 形式 / 内容</th>
           <th class="px-4 py-3 text-right">新建账号</th>
-          <th class="px-4 py-3 text-right">AI 成功使用</th>
-          <th class="px-4 py-3 text-right">问答或历史实验</th>
+          <th class="px-4 py-3 text-right">AI 工具成功调用</th>
+          <th class="px-4 py-3 text-right">问答/实验工具调用</th>
           <th class="px-4 py-3 text-right">首次已付款</th>
           <th class="px-4 py-3 text-right">AI 后首次付款</th>
           <th class="px-4 py-3 text-right">AI 后任意付款</th>
@@ -80,8 +80,8 @@
 
 <div class="hl-card p-5 mt-6 text-hl-13 text-muted space-y-2">
   <h2 class="text-hl-15 font-semibold text-ink">如何读这份报表</h2>
-  <p>新建账号：只记录启用后的邮箱注册或 Google / 微信真实新建账号，未验证邮箱也计创建；不含后台建号、历史导入或旧账号登录。标签缺失、不合法或超过 7 天均记作直接 / 未知。</p>
-  <p>AI 成功使用：已确认或同回合合并的有效工具流水（含规则检索）；问答或历史实验是其中真正使用问答/历史实验工具的账号，两者分别按用户去重。单纯安装、失败/释放及未确认流水不计。</p>
-  <p>付款：只计真实已付款且确认时点有效的订单，每列按账号去重。首次已付款可以在 AI 使用之前；“AI 后首次付款”要求第一笔支付时间严格晚于首次 AI 成功使用，“AI 后任意付款”含之后的复购。时间相等不算在后。人民币和美元付款人数分别显示，同一账号可能两列均出现；不合并金额。</p>
+  <p>新建账号：只记录启用后的邮箱注册或 Google / 微信真实新建账号，未验证邮箱也计创建；不含后台建号、历史导入或旧账号登录。标签缺失、不合法或超过 7 天均记作直接 / 未知；仅凭阅读旧文章或点击文中体验按钮，不能推断最初来自哪个视频平台。</p>
+  <p>AI 工具成功调用：仅统计既有 MCP 计费流水中 confirmed 或 merged 的有效工具调用（含规则检索）；问答/实验工具调用是其中成功调用 holdle_ask 或 holdle_history_replay 的账号，两列分别按用户去重。复制安装提示词、完成安装与成功调用 MCP 工具是不同的事；不计未确认、失败或释放流水，也无法观察外部客户端是否完成全部本地实验。</p>
+  <p>付款：只计真实已付款且确认时点有效的订单，每列按账号去重。首次已付款可以在 AI 工具调用之前；“AI 后首次付款”要求第一笔支付时间严格晚于首次 AI 工具成功调用，“AI 后任意付款”含之后的复购。时间相等不算在后。人民币和美元付款人数分别显示，同一账号可能两列均出现；不合并金额。</p>
   <p>分子和分母来自同一注册队列，最近注册的账号可能尚未完成后续使用。本站只统计带合法标签的同一现有会话，不能跨设备匹配、证明某视频导致付款，也没有匿名访问量分母。百度 / Clarity 的访问量另行查看，不与此处账号数拼接计算访问转化率。</p>
 </div>

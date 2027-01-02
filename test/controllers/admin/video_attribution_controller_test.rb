@@ -41,6 +41,9 @@ class Admin::VideoAttributionControllerTest < ActionDispatch::IntegrationTest
     assert_includes response.body, "选定区间"
     assert_includes response.body, "未采集，不视为零"
     assert_includes response.body, "没有匿名访问量分母"
+    assert_includes response.body, "AI 工具成功调用"
+    assert_includes response.body, "无法观察外部客户端是否完成全部本地实验"
+    assert_includes response.body, "不能推断最初来自哪个视频平台"
     refute_includes response.body, user.email
     refute_includes response.body, user.nickname
     refute_includes response.body, "SECRET_TEST_QUESTION"
