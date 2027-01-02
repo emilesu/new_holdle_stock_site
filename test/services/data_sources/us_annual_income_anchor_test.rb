@@ -91,6 +91,31 @@ class UsAnnualIncomeAnchorTest < ActiveSupport::TestCase
     assert_equal 478834000000,apple.income_statements.sole.total_revenue.to_i
   end
 
+  test "missing standard code cannot write another security, missing security retains unverified old path" do
+    stock,code,periods,rows=account("AAPL")
+    missing_codes=rows.map { |r| r.except("STD_ITEM_CODE") }
+    foreign=missing_codes.find { |r| r["ITEM_NAME"]=="归属于普通股股东净利润" && r["REPORT_TYPE"]=="年报" }
+    assert_equal :failed,perform(stock,code,periods,missing_codes+[foreign.merge("SECUCODE"=>"OTHER.O")])[:status]
+    assert_empty stock.financial_reports
+    assert_empty stock.income_statements
+    # Existing sources that do not include any security ID remain a legacy,
+    # unverified and non-conflicting fallback; no blanket coverage change.
+    assert_equal :success,perform(stock,code,periods,missing_codes.map { |r| r.except("SECUCODE") })[:status]
+    assert_equal 132175000000,stock.income_statements.sole.net_income_to_shareholders.to_i
+  end
+
+  test "same date conflicting fiscal labels reject even same values without natural year guess" do
+    stock,code,periods,rows=account("AAPL")
+    anchor=rows.find { |r| r["STD_ITEM_CODE"]=="004001999" && r["REPORT_TYPE"]=="年报" }
+    assert_equal :failed,perform(stock,code,periods,rows+[anchor.merge("REPORT"=>"2025/FY")])[:status]
+    assert_empty stock.financial_reports
+    # A non-calendar fiscal naming convention is valid if all explicit annual
+    # labels agree. The stored reporting date still stays exact.
+    consistent=rows.map { |r| r["REPORT_TYPE"]=="年报" ? r.merge("REPORT"=>"2027/FY") : r }
+    assert_equal :success,perform(stock,code,periods,consistent)[:status]
+    assert_equal Date.new(2026,9,26),stock.income_statements.sole.report_date
+  end
+
   test "normal disabled currency metadata path has no currency field yet annual mapping works and quarter-only unchanged" do
     stock,code,periods,rows=account("AMPY")
     no_currency=rows.map { |r| r.except("CURRENCY_ABBR") }

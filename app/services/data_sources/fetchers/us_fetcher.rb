@@ -468,6 +468,12 @@ module DataSources
           end
           next unless annual_dates.include?(date)
           next unless annual_claim # ordinary Q4 row on same day, never an annual row
+          if item["SECUCODE"].present? && item["SECUCODE"] != secucode
+            raise ArgumentError, "年度利润表关键科目证券身份冲突 #{date}"
+          end
+          if item["SECUCODE"].blank?
+            Rails.logger.warn "[UsFetcher] #{secucode} #{date} 年度利润表关键科目无证券代码（未核验）"
+          end
           if anchor_codes.include?(code) && !(type == "年报" && report.match?(%r{\A\d{4}/FY\z}))
             raise ArgumentError, "年度利润表标准科目报告类型冲突 #{date}"
           end
@@ -475,6 +481,11 @@ module DataSources
         end
 
         per_date.each do |date, rows|
+          # Source fiscal labels, not the calendar year, are authoritative.
+          # An exact date carrying two explicit fiscal-year labels is ambiguous
+          # even if the values happen to agree.
+          fiscal_labels = rows.filter_map { |row| row["REPORT"].to_s if row["REPORT"].to_s.match?(%r{\A\d{4}/FY\z}) }.uniq
+          raise ArgumentError, "年度利润表关键科目财年标签冲突 #{date}" if fiscal_labels.length > 1
           # Currency only if the existing source request explicitly supplied it;
           # absence remains allowed on the legacy ordinary fetch. No metadata
           # write or unit/scale inference is performed here.
