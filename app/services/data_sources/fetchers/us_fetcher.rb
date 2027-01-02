@@ -125,7 +125,11 @@ module DataSources
 
         # Step 2: 获取全部报告期次（年报全量 + 季报近 16 期）
         periods = fetch_report_periods(secucode)
-        unless periods.any?
+        if periods.nil?
+          log_progress(stock, "报告期次", :failed, "期次分页不完整，本次不入库或回退")
+          return { success: false, changed: false }
+        end
+        if periods.empty?
           log_progress(stock, "报告期次", :failed, "未获取到报告期次")
           return fallback_indicator_with_db_periods(stock)
         end
@@ -185,10 +189,12 @@ module DataSources
         puts "  [#{stock.symbol}] 统计: 成功 #{success_count} 表, 失败 #{fail_count} 表"
 
         # 清理不在保留期次内的历史残留记录（历史抓取未记录期次，中报/季报被标成年报）
-        cleanup_stale_records(stock, market, periods)
+        cleanup_stale_records(stock, market, periods) if fail_count.zero?
 
-        # 无杠杆ROE：基于已入库科目重算全部期次（纯本地计算，不发请求）
-        unlevered = DataSources::UnleveredRoeService.call(stock: stock, market: market)
+        # A failed sheet must not trigger cleanup or recomputation from a
+        # potentially mixed refresh. Successfully completed sheets keep their
+        # existing independent-save behavior; no cross-table transaction added.
+        unlevered = fail_count.zero? ? DataSources::UnleveredRoeService.call(stock: stock, market: market) : { updated: 0 }
         if unlevered[:error].present?
           Rails.logger.error "[UsFetcher] #{stock.symbol} 无杠杆ROE重算失败: #{unlevered[:error]}"
           begin
@@ -221,6 +227,7 @@ module DataSources
         end
 
         periods = fetch_report_periods(secucode)
+        return { status: :failed, reason: "期次分页不完整", updated: 0 } if periods.nil?
         if periods.empty?
           calc = recompute_unlevered(stock)
           reason = [ "未获取到报告期次", calc[:error] ].compact.join("; ")
@@ -237,6 +244,7 @@ module DataSources
         DataSources::UsFinancialCurrencyMetadataService.quarantine_after_unverified_refresh(
           stock: stock, periods: periods, reason: "专项财报刷新未核验币种"
         )
+        return { status: :failed, reason: "财报分页或来源失败", updated: 0 } if results.any? { |r| r[:status] == :failed }
         calc = recompute_unlevered(stock)
         # 计算异常不能被“报表抓取成功”掩盖，否则任务显示 success/updated=0
         if calc[:error].present?
@@ -307,29 +315,9 @@ module DataSources
           source: "SECURITIES", client: "PC"
         }
 
-        # 分页拉取：单只期次列表可达 7000+ 行（同一报告日有单季报/累计季报等多个变体），单页上限兜不住。
-        # 截断或任一分页失败都会让期次白名单缺掉最早的年报，而 cleanup_stale_records 的完整性防护
-        # 只比最新期次（最新期次始终落在第 1 页），照样会按残缺白名单删掉历史 —— 故拿不到任何一页
-        # 就整体作废、返回空，宁可这次不抓，也不让残缺列表进入清理
-        data = []
-        page = 1
-        loop do
-          params[:pageNumber] = page
-          response = http_get(BASE_URL, params: params)
-          batch = extract_data_list(response)
-          return [] if batch.empty?
-
-          data.concat(batch)
-          break if response.dig("result", "pages").to_i <= page
-
-          # 超过上限仍说还有下一页 → 页数不可信，按「拿不到完整列表」处理（理由同上）
-          if page >= MAX_PERIOD_PAGES
-            Rails.logger.error "[#{self.class}] #{secucode} 期次分页超过上限 #{MAX_PERIOD_PAGES} 页（已取 #{data.size} 行），本次期次解析作废"
-            return []
-          end
-
-          page += 1
-        end
+        data = complete_result_pages(BASE_URL, params)
+        return nil if data.nil?
+        return [] if data.empty?
 
         entries = data.filter_map do |item|
           date_str = item["REPORT_DATE"].to_s.split(" ").first
@@ -421,58 +409,24 @@ module DataSources
           source: "SECURITIES", client: "PC"
         }
 
-        # 分页拉取（老牌公司历史数据行数可能超过单页上限）
-        items = []
-        page = 1
-        metadata_pages_complete = false
         metadata_exact_items = []
-        metadata_expected_pages = nil
-        metadata_reported_count = nil
-        metadata_page_consistent = true
-        loop do
-          params[:pageNumber] = page
-          @currency_exact_page = nil if @currency_metadata_rows
-          response = http_get(BASE_URL, params: params)
-          batch = extract_data_list(response)
-          break if batch.empty?
-
-          items.concat(batch)
-          total_pages = response.dig("result", "pages").to_i
+        metadata_complete = !!@currency_metadata_rows
+        reset_exact_page = -> { @currency_exact_page = nil if @currency_metadata_rows }
+        items = complete_result_pages(BASE_URL, params, before_page: reset_exact_page) do |response, batch, page|
           if @currency_metadata_rows
             exact = @currency_exact_page
             exact_batch = exact && exact[:report_name] == report_name && exact[:page] == page ?
               extract_data_list(exact[:response]) : []
             metadata_exact_items.concat(exact_batch)
-            metadata_page_consistent &&= exact_batch.length == batch.length
-            metadata_expected_pages ||= total_pages
-            metadata_reported_count ||= response.dig("result", "count")
-            metadata_page_consistent &&= total_pages.positive? && metadata_expected_pages == total_pages &&
-                                        metadata_reported_count == response.dig("result", "count")
-            # A complete but truncated response is not evidence: require the
-            # provider's full count and stable pages for the metadata lane only.
-            metadata_pages_complete = metadata_page_consistent && total_pages == page &&
-                                      metadata_reported_count.to_i == items.length && metadata_reported_count.to_i.positive?
+            metadata_complete &&= exact_batch.length == batch.length &&
+              exact[:response].dig("result", "count") == response.dig("result", "count")
           end
-          break if total_pages <= page
-
-          # 超过上限仍说还有下一页 → 页数不可信，作废本次拉取，避免把残缺数据当完整数据写入
-          if page >= MAX_PERIOD_PAGES
-            Rails.logger.error "[#{self.class}] #{secucode} 报表分页超过上限 #{MAX_PERIOD_PAGES} 页，本次拉取作废"
-            log_progress(stock, statement_name, :failed, "分页超过上限 #{MAX_PERIOD_PAGES} 页")
-            return { status: :failed }
-          end
-
-          page += 1
         end
-
-        unless items.any?
-          log_progress(stock, statement_name, :failed, "API 无返回数据")
+        if items.nil? || items.empty?
+          log_progress(stock, statement_name, :failed, items.nil? ? "分页不完整，本次不入库" : "API 无返回数据")
           return { status: :failed }
         end
-
-        # Never pass a partial page set to metadata (the existing financial lane
-        # continues its established behavior). Raw source rows remain untouched.
-        if @currency_metadata_rows && metadata_pages_complete
+        if @currency_metadata_rows && metadata_complete && metadata_exact_items.length == items.length
           @currency_metadata_rows[report_name] = metadata_exact_items
         end
 
@@ -578,26 +532,7 @@ module DataSources
           sortTypes: -1, sortColumns: "REPORT_DATE",
           source: "SECURITIES", client: "PC"
         }
-        items = []
-        page = 1
-        loop do
-          params[:pageNumber] = page
-          response = http_get(BASE_URL, params: params)
-          batch = extract_data_list(response)
-          break if batch.empty?
-
-          items.concat(batch)
-          total_pages = response.dig("result", "pages").to_i
-          break if total_pages <= page
-
-          if page >= MAX_PERIOD_PAGES
-            Rails.logger.error "[#{self.class}] #{secucode} 指标分页超过上限 #{MAX_PERIOD_PAGES} 页（已取 #{items.size} 行），本次拉取作废"
-            return nil
-          end
-
-          page += 1
-        end
-        items
+        complete_result_pages(BASE_URL, params, allow_unsupported: true)
       end
 
       # 美股财务指标
@@ -607,17 +542,17 @@ module DataSources
       def fetch_and_save_indicator(stock, secucode, market, periods)
         # 分页拉取：长历史股票的指标行数可能超过单页上限（同一报告日有单季报/累计季报等多个变体），
         # 只取第一页会静默截断早期期次，与期次列表接口同理
-        gmain = fetch_indicator_pages(secucode, "RPT_USF10_FN_GMAININDICATOR")
-        items = gmain || []
-        items = fetch_indicator_pages(secucode, "RPT_USF10_FN_IMAININDICATOR") || [] if items.empty?
-        unless items.any?
-          # 东财两接口均无数据（实测 SOFI 等约 800 只）→ 回退 Yahoo 补近 4 年年报指标；
-          # gmain 为 nil（分页超上限作废）时不回退——站内期次已残缺，写入反而误导
-          return save_yahoo_indicator(stock, market, periods) if gmain == []
-          reason = "分页超过上限 #{MAX_PERIOD_PAGES} 页，本次拉取作废"
-          log_progress(stock, "财务指标", :failed, reason)
+        items = fetch_indicator_pages(secucode, "RPT_USF10_FN_GMAININDICATOR")
+        if items.nil?
+          log_progress(stock, "财务指标", :failed, "主指标分页不完整，不回退")
           return { status: :failed }
         end
+        items = fetch_indicator_pages(secucode, "RPT_USF10_FN_IMAININDICATOR") if items.empty?
+        if items.nil?
+          log_progress(stock, "财务指标", :failed, "备选指标分页不完整，不回退")
+          return { status: :failed }
+        end
+        return save_yahoo_indicator(stock, market, periods) if items.empty?
 
         period_map = period_type_map(periods)
 

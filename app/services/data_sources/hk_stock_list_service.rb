@@ -118,10 +118,7 @@ module DataSources
 
         begin
           hk_list = fetch_hk_list_from_mairui
-          if hk_list.empty?
-            Rails.logger.warn "麦蕊智数返回空数据，使用测试数据..."
-            hk_list = generate_test_data(size || 20)
-          end
+          StockListIntegrity.validate!(hk_list, market: "HK", symbol_key: :symbol, name_key: :name)
 
           stats[:total] = hk_list.size
           Rails.logger.info "共获取到 #{stats[:total]} 只港股基础信息"
@@ -164,10 +161,14 @@ module DataSources
 
           puts "└─────────────┴─────────────┴─────────────┴─────────────┴─────────────┘"
 
+        rescue StockListIntegrity::IncompleteList
+          # Let CrawlerJob record a failed task; no static fallback is real data.
+          raise
         rescue => e
           Rails.logger.error "爬取过程异常: #{e.message}"
           Rails.logger.error e.backtrace.take(3).join("\n")
           stats[:api_error] += 1
+          raise
         end
 
         Rails.logger.info "统计结果：总条数 #{stats[:total]}, 新增 #{stats[:created]}, 更新 #{stats[:updated]}, 跳过 #{stats[:skipped]}, 失败 #{stats[:failed]}"
@@ -323,53 +324,6 @@ module DataSources
         :failed
       end
 
-      # 生成测试数据（API不可用时的降级方案）
-      def generate_test_data(size)
-        Rails.logger.info "生成港股测试数据..."
-
-        hk_samples = [
-          { symbol: "00001.HK", name: "长和", exchange: "香港交易所", sector: "综合企业", industry: "综合企业" },
-          { symbol: "00002.HK", name: "中电控股", exchange: "香港交易所", sector: "公用事业", industry: "公用事业" },
-          { symbol: "00003.HK", name: "香港中华煤气", exchange: "香港交易所", sector: "公用事业", industry: "公用事业" },
-          { symbol: "00005.HK", name: "汇丰控股", exchange: "香港交易所", sector: "金融业", industry: "银行" },
-          { symbol: "00011.HK", name: "恒生银行", exchange: "香港交易所", sector: "金融业", industry: "银行" },
-          { symbol: "00016.HK", name: "新鸿基地产", exchange: "香港交易所", sector: "地产建筑业", industry: "地产发展" },
-          { symbol: "00027.HK", name: "银河娱乐", exchange: "香港交易所", sector: "非必需性消费", industry: "媒体及娱乐" },
-          { symbol: "00066.HK", name: "港铁公司", exchange: "香港交易所", sector: "工业", industry: "工业运输" },
-          { symbol: "00175.HK", name: "吉利汽车", exchange: "香港交易所", sector: "非必需性消费", industry: "汽车" },
-          { symbol: "00241.HK", name: "阿里健康", exchange: "香港交易所", sector: "医疗保健业", industry: "医疗设备及服务" },
-          { symbol: "00288.HK", name: "万洲国际", exchange: "香港交易所", sector: "必需性消费", industry: "食品、饮料及烟草" },
-          { symbol: "00322.HK", name: "康师傅控股", exchange: "香港交易所", sector: "必需性消费", industry: "食品、饮料及烟草" },
-          { symbol: "00388.HK", name: "香港交易所", exchange: "香港交易所", sector: "金融业", industry: "其他金融" },
-          { symbol: "00700.HK", name: "腾讯控股", exchange: "香港交易所", sector: "资讯科技业", industry: "软件及服务" },
-          { symbol: "00762.HK", name: "中国联通", exchange: "香港交易所", sector: "电讯业", industry: "电讯服务" },
-          { symbol: "00883.HK", name: "中国海洋石油", exchange: "香港交易所", sector: "能源业", industry: "石油及天然气" },
-          { symbol: "00941.HK", name: "中国移动", exchange: "香港交易所", sector: "电讯业", industry: "电讯服务" },
-          { symbol: "00981.HK", name: "中芯国际", exchange: "香港交易所", sector: "资讯科技业", industry: "硬件及设备" },
-          { symbol: "01211.HK", name: "比亚迪股份", exchange: "香港交易所", sector: "非必需性消费", industry: "汽车" },
-          { symbol: "01299.HK", name: "友邦保险", exchange: "香港交易所", sector: "金融业", industry: "保险" },
-          { symbol: "01398.HK", name: "工商银行", exchange: "香港交易所", sector: "金融业", industry: "银行" },
-          { symbol: "01810.HK", name: "小米集团", exchange: "香港交易所", sector: "资讯科技业", industry: "硬件及设备" },
-          { symbol: "02015.HK", name: "理想汽车", exchange: "香港交易所", sector: "非必需性消费", industry: "汽车" },
-          { symbol: "02269.HK", name: "药明生物", exchange: "香港交易所", sector: "医疗保健业", industry: "制药、生物科技" },
-          { symbol: "02318.HK", name: "中国平安", exchange: "香港交易所", sector: "金融业", industry: "保险" },
-          { symbol: "02382.HK", name: "舜宇光学科技", exchange: "香港交易所", sector: "资讯科技业", industry: "硬件及设备" },
-          { symbol: "02899.HK", name: "紫金矿业", exchange: "香港交易所", sector: "原材料业", industry: "金属" },
-          { symbol: "03690.HK", name: "美团", exchange: "香港交易所", sector: "资讯科技业", industry: "软件及服务" },
-          { symbol: "03988.HK", name: "中国银行", exchange: "香港交易所", sector: "金融业", industry: "银行" },
-          { symbol: "09988.HK", name: "阿里巴巴", exchange: "香港交易所", sector: "非必需性消费", industry: "零售" }
-        ]
-
-        hk_samples.first([size.to_i, hk_samples.size].min).map do |stock|
-          {
-            symbol: stock[:symbol],
-            name: stock[:name],
-            exchange: stock[:exchange],
-            sector: stock[:sector],
-            industry: stock[:industry]
-          }
-        end
-      end
     end
   end
 end

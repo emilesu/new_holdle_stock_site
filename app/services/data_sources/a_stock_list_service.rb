@@ -5,6 +5,7 @@ module DataSources
     REFERER = "https://data.eastmoney.com/".freeze
     TIMEOUT = 15
     PAGE_SIZE = 500
+    MAX_LIST_PAGES = 100
     RETRY_TIMES = 2
     RETRY_INTERVAL = 1
 
@@ -312,16 +313,10 @@ module DataSources
 
         begin
           data = fetch_stock_list(page, size)
+          StockListIntegrity.validate!(data, market: "CN", symbol_key: "symbol", name_key: "name")
           stats[:total] = data.size
 
           Rails.logger.info "共获取到 #{stats[:total]} 条股票数据"
-
-          if data.empty?
-            Rails.logger.warn "未获取到任何股票数据，使用测试数据..."
-            data = generate_test_data(size)
-            stats[:total] = data.size
-            Rails.logger.info "已生成 #{stats[:total]} 条测试数据"
-          end
 
           Rails.logger.info "开始处理数据..."
           puts "┌─────────────┬─────────────┬─────────────┬─────────────┬─────────────┐"
@@ -355,9 +350,13 @@ module DataSources
 
           puts "└─────────────┴─────────────┴─────────────┴─────────────┴─────────────┘"
 
+        rescue StockListIntegrity::IncompleteList
+          # Let CrawlerJob record a genuine failed task instead of finish!/success.
+          raise
         rescue => e
           Rails.logger.error "爬取过程异常: #{e.message}"
           Rails.logger.error e.backtrace.take(3).join("\n")
+          raise
         end
 
         Rails.logger.info "统计结果：总条数 #{stats[:total]}, 新增 #{stats[:created]}, 更新 #{stats[:updated]}, 跳过 #{stats[:skipped]}, 失败 #{stats[:failed]}"
@@ -371,30 +370,31 @@ module DataSources
         Rails.logger.info "正在请求东方财富 A 股列表接口..."
         Rails.logger.info "接口地址: #{BASE_URL}"
 
+        # This is the existing full CN list route; page/size were never
+        # filters for the live source. Validate every page before any writes.
+        raw_count = get_total_count
+        unless (raw_count.is_a?(Integer) || (raw_count.is_a?(String) && raw_count.match?(/\A\d+\z/))) && raw_count.to_i.positive?
+          raise StockListIntegrity::IncompleteList, "A 股股票列表总数未确认"
+        end
+        total_count = raw_count.to_i
+        total_pages = (total_count.to_f / PAGE_SIZE).ceil
+        raise StockListIntegrity::IncompleteList, "A 股列表页数异常，本次不入库" if total_pages > MAX_LIST_PAGES
         all_data = []
-        current_page = 1
-        total_pages = nil
-
-        loop do
+        (1..total_pages).each do |current_page|
           data = fetch_page(current_page)
-          break if data.empty?
-
+          expected = [PAGE_SIZE, total_count - all_data.size].min
+          unless data.is_a?(Array) && data.size == expected
+            raise StockListIntegrity::IncompleteList, "A 股列表第#{current_page}页不完整，本次不入库"
+          end
           all_data.concat(data)
           Rails.logger.info "第#{current_page}页: #{data.size}条（累计 #{all_data.size} 条）"
-
-          if total_pages.nil?
-            total_count = get_total_count
-            total_pages = (total_count.to_f / PAGE_SIZE).ceil
-            Rails.logger.info "总计约 #{total_count} 条，共 #{total_pages} 页"
-          end
-
-          break if current_page >= total_pages
-          current_page += 1
-          sleep 0.2
+          sleep 0.2 if current_page < total_pages
         end
-
-        Rails.logger.info "全部获取完成: #{all_data.size} 条"
-        format_stock_list(all_data)
+        formatted = format_stock_list(all_data)
+        unless formatted.size == total_count
+          raise StockListIntegrity::IncompleteList, "A 股列表格式化数量与源总数不一致，本次不入库"
+        end
+        formatted
       end
 
       def fetch_page(page_num)
@@ -535,48 +535,6 @@ module DataSources
 
       def map_exchange(trade_market)
         EXCHANGE_MAPPING[trade_market] || trade_market
-      end
-
-      # 生成测试数据（API不可用时的降级方案）
-      # 使用申万2021标准行业名称，与INDUSTRY_MAPPING保持一致
-      def generate_test_data(size)
-        Rails.logger.info "生成测试数据..."
-
-        real_stocks = [
-          { symbol: "SH600000", name: "浦发银行", exchange: "上海证券交易所", sector: "银行", main_business: "银行" },
-          { symbol: "SH600519", name: "贵州茅台", exchange: "上海证券交易所", sector: "食品饮料", main_business: "饮料制造" },
-          { symbol: "SZ000002", name: "万科A", exchange: "深圳证券交易所", sector: "房地产", main_business: "房地产开发" },
-          { symbol: "SZ300750", name: "宁德时代", exchange: "深圳证券交易所", sector: "电气设备", main_business: "电源设备" },
-          { symbol: "SH601318", name: "中国平安", exchange: "上海证券交易所", sector: "非银金融", main_business: "保险" },
-          { symbol: "SZ000858", name: "五粮液", exchange: "深圳证券交易所", sector: "食品饮料", main_business: "饮料制造" },
-          { symbol: "SH600036", name: "招商银行", exchange: "上海证券交易所", sector: "银行", main_business: "银行" },
-          { symbol: "SZ002594", name: "比亚迪", exchange: "深圳证券交易所", sector: "汽车", main_business: "汽车零部件" },
-          { symbol: "SZ300059", name: "东方财富", exchange: "深圳证券交易所", sector: "非银金融", main_business: "证券" },
-          { symbol: "SH601398", name: "工商银行", exchange: "上海证券交易所", sector: "银行", main_business: "银行" },
-          { symbol: "SH600276", name: "恒瑞医药", exchange: "上海证券交易所", sector: "医药生物", main_business: "化学制药" },
-          { symbol: "SZ300760", name: "迈瑞医疗", exchange: "深圳证券交易所", sector: "医药生物", main_business: "医疗器械" },
-          { symbol: "SZ002475", name: "立讯精密", exchange: "深圳证券交易所", sector: "电子", main_business: "电子元件" },
-          { symbol: "SZ000725", name: "京东方A", exchange: "深圳证券交易所", sector: "电子", main_business: "光学光电子" },
-          { symbol: "SZ002415", name: "海康威视", exchange: "深圳证券交易所", sector: "计算机", main_business: "计算机设备" },
-          { symbol: "SH603259", name: "药明康德", exchange: "上海证券交易所", sector: "医药生物", main_business: "医疗服务" },
-          { symbol: "SH601012", name: "隆基绿能", exchange: "上海证券交易所", sector: "电气设备", main_business: "光伏设备" },
-          { symbol: "SZ300274", name: "阳光电源", exchange: "深圳证券交易所", sector: "电气设备", main_business: "电源设备" },
-          { symbol: "SH601633", name: "长城汽车", exchange: "上海证券交易所", sector: "汽车", main_business: "乘用车" },
-          { symbol: "SZ000333", name: "美的集团", exchange: "深圳证券交易所", sector: "家用电器", main_business: "白色家电" }
-        ]
-
-        data = []
-        size.times do |i|
-          stock = real_stocks[i % real_stocks.size]
-          data << {
-            "symbol" => stock[:symbol],
-            "name" => stock[:name],
-            "exchange" => stock[:exchange],
-            "sector" => stock[:sector],
-            "main_business" => stock[:main_business]
-          }
-        end
-        data
       end
 
       # 处理单只股票：新增/更新/跳过，依据数据是否有变更

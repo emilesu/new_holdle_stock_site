@@ -96,8 +96,8 @@ module DataSources
 
         # Step 1: 获取全部报告期次（年报全量 + 季报近 16 期）
         periods = fetch_report_periods(symbol)
-        unless periods.any?
-          log_progress(stock, "报告期次", :failed, "未获取到报告期次")
+        if periods.nil? || periods.empty?
+          log_progress(stock, "报告期次", :failed, periods.nil? ? "期次分页不完整，本次不入库" : "未获取到报告期次")
           return false
         end
         annual_count = periods.count { |p| p[:period_type] == "annual" }
@@ -115,7 +115,7 @@ module DataSources
         puts "\n  📊 [#{stock.symbol}] 统计: 成功 #{success_count} 表, 失败 #{fail_count} 表"
 
         # 清理不在保留期次内的历史残留记录（历史抓取曾把中报当成年报入库）
-        cleanup_stale_records(stock, market, periods)
+        cleanup_stale_records(stock, market, periods) if fail_count.zero?
 
         # success: 是否有报表抓取失败；changed: 是否有报表数据新建/更新了记录
         { success: fail_count == 0, changed: success_count > 0 }
@@ -129,7 +129,9 @@ module DataSources
       # 返回 [{ report_date: Date, period_type: String }, ...]，按报告日期倒序
       def fetch_report_periods(symbol)
         entries = fetch_periods_from_cashflow_summary(symbol)
+        return nil if entries.nil?
         entries = fetch_periods_from_income_pc(symbol) if entries.empty?
+        return nil if entries.nil?
         return [] if entries.empty?
 
         allowed = retention_period_set(entries)
@@ -149,10 +151,20 @@ module DataSources
         }
 
         response = http_get(BASE_URL, params: params)
-        data = extract_data_list(response)
+        return nil unless response.is_a?(Hash) && response["success"] != false
+        result = response["result"]
+        if response.key?("result") && result.nil? && response["success"] == true && response["code"].to_s == "0"
+          return []
+        end
+        return nil unless result.is_a?(Hash) && result["data"].is_a?(Array)
+        data = result["data"]
+        pages = strict_nonnegative_integer(result["pages"])
+        count = strict_nonnegative_integer(result["count"])
+        return nil if (result.key?("pages") && (pages.nil? || pages > 1)) ||
+                      (result.key?("count") && count != data.size) || data.size > 1
         return [] if data.empty?
-
         report_list = data.first["REPORT_LIST"] || []
+        return nil unless report_list.is_a?(Array)
         report_list.filter_map do |r|
           period_type = REPORT_TYPE_MAP[r["REPORT_TYPE"].to_s]
           date_str = r["REPORT_DATE"].to_s.split(" ").first
@@ -162,52 +174,33 @@ module DataSources
           nil
         end
       rescue
-        []
+        nil
       end
 
       # 备选：从利润表全量数据获取报告期次（分页拉取，按 DATE_TYPE_CODE 判期次）
       def fetch_periods_from_income_pc(symbol)
-        entries = []
-        page = 1
-        loop do
-          params = {
-            reportName: "RPT_HKF10_FN_INCOME_PC",
-            columns: "SECUCODE,REPORT_DATE,DATE_TYPE_CODE,FISCAL_YEAR",
-            filter: %((SECUCODE="#{symbol}.HK")),
-            pageNumber: page, pageSize: 500,
-            sortTypes: -1, sortColumns: "REPORT_DATE",
-            source: "F10", client: "PC"
-          }
-          response = http_get(BASE_URL, params: params)
-          items = extract_data_list(response)
-          break if items.empty?
+        params = {
+          reportName: "RPT_HKF10_FN_INCOME_PC",
+          columns: "SECUCODE,REPORT_DATE,DATE_TYPE_CODE,FISCAL_YEAR",
+          filter: %((SECUCODE="#{symbol}.HK")),
+          pageNumber: 1, pageSize: 500,
+          sortTypes: -1, sortColumns: "REPORT_DATE",
+          source: "F10", client: "PC"
+        }
+        items = complete_result_pages(BASE_URL, params)
+        return nil if items.nil?
 
-          items.each do |item|
-            date_str = item["REPORT_DATE"].to_s.split(" ").first
-            next if date_str.empty?
-            begin
-              date = Date.parse(date_str)
-            rescue ArgumentError
-              next
-            end
-            period_type = DATE_TYPE_MAP[item["DATE_TYPE_CODE"].to_s] || period_type_for_date(date)
-            entries << { report_date: date, period_type: period_type }
-          end
-
-          total_pages = response.dig("result", "pages").to_i
-          break if total_pages <= page
-
-          # 超过上限仍说还有下一页 → 页数不可信，按「拿不到完整列表」返回空
-          if page >= MAX_PERIOD_PAGES
-            Rails.logger.error "[#{self.class}] #{symbol} 期次分页超过上限 #{MAX_PERIOD_PAGES} 页，本次期次解析作废"
-            return []
-          end
-
-          page += 1
+        items.filter_map do |item|
+          date_str = item["REPORT_DATE"].to_s.split(" ").first
+          next if date_str.empty?
+          date = Date.parse(date_str)
+          period_type = DATE_TYPE_MAP[item["DATE_TYPE_CODE"].to_s] || period_type_for_date(date)
+          { report_date: date, period_type: period_type }
+        rescue ArgumentError
+          nil
         end
-        entries
       rescue
-        []
+        nil
       end
 
       # 期次日期字符串集合（用于报表请求过滤与保存判定）
@@ -223,8 +216,8 @@ module DataSources
       # === 利润表 ===
       def fetch_and_save_income(stock, symbol, market, periods)
         items = fetch_statement(symbol, "RPT_HKF10_FN_INCOME_PC", period_date_strings(periods))
-        unless items.any?
-          log_progress(stock, "利润表", :failed, "API 无返回数据")
+        if items.nil? || items.empty?
+          log_progress(stock, "利润表", :failed, items.nil? ? "分页不完整，本次不入库" : "API 无返回数据")
           return { status: :failed }
         end
 
@@ -271,8 +264,8 @@ module DataSources
       # === 资产负债表 ===
       def fetch_and_save_balance(stock, symbol, market, periods)
         items = fetch_statement(symbol, "RPT_HKF10_FN_BALANCE_PC", period_date_strings(periods))
-        unless items.any?
-          log_progress(stock, "资产负债表", :failed, "API 无返回数据")
+        if items.nil? || items.empty?
+          log_progress(stock, "资产负债表", :failed, items.nil? ? "分页不完整，本次不入库" : "API 无返回数据")
           return { status: :failed }
         end
 
@@ -325,8 +318,8 @@ module DataSources
       # === 现金流量表 ===
       def fetch_and_save_cashflow(stock, symbol, market, periods)
         items = fetch_statement(symbol, "RPT_HKF10_FN_CASHFLOW_PC", period_date_strings(periods))
-        unless items.any?
-          log_progress(stock, "现金流量表", :failed, "API 无返回数据")
+        if items.nil? || items.empty?
+          log_progress(stock, "现金流量表", :failed, items.nil? ? "分页不完整，本次不入库" : "API 无返回数据")
           return { status: :failed }
         end
 
@@ -390,15 +383,10 @@ module DataSources
         # 2. MAININDICATOR（全字段，部分港股不支持）
         # 3. MAININDICATOR（精简字段，仅 BASIC_EPS + ROE_AVG，00005.HK/00388.HK等可用）
         items = fetch_indicator_from_api("RPT_HKF10_FN_GMAININDICATOR", symbol)
-        if items.empty?
-          items = fetch_indicator_from_api("RPT_HKF10_FN_MAININDICATOR", symbol)
-        end
-        if items.empty?
-          items = fetch_indicator_from_api_limited("RPT_HKF10_FN_MAININDICATOR", symbol)
-        end
-
-        unless items.any?
-          log_progress(stock, "财务指标", :failed, "API 无返回数据")
+        items = fetch_indicator_from_api("RPT_HKF10_FN_MAININDICATOR", symbol) if items == []
+        items = fetch_indicator_from_api_limited("RPT_HKF10_FN_MAININDICATOR", symbol) if items == []
+        if items.nil? || items.empty?
+          log_progress(stock, "财务指标", :failed, items.nil? ? "指标分页不完整，不回退" : "API 无返回数据")
           return { status: :failed }
         end
 
@@ -467,11 +455,9 @@ module DataSources
           source: "F10", client: "PC"
         }
 
-        response = http_get(BASE_URL, params: params)
-        items = extract_data_list(response)
-        items.any? ? items : []
+        complete_result_pages(BASE_URL, params, allow_unsupported: true)
       rescue
-        []
+        nil
       end
 
       # 精简 columns 的财务指标 API 调用（用于 00005.HK/00388.HK 等）
@@ -486,11 +472,9 @@ module DataSources
           source: "F10", client: "PC"
         }
 
-        response = http_get(BASE_URL, params: params)
-        items = extract_data_list(response)
-        items.any? ? items : []
+        complete_result_pages(BASE_URL, params, allow_unsupported: true)
       rescue
-        []
+        nil
       end
 
       # === 通用方法 ===
@@ -499,40 +483,17 @@ module DataSources
       # 注意：东财接口不支持 `REPORT_DATE in (...)` 语法（会被静默忽略），只能用单值等值或范围过滤
       def fetch_statement(symbol, report_name, date_strings)
         return [] if date_strings.empty?
-
         min_date = date_strings.min
-        items = []
-        page = 1
-        loop do
-          params = {
-            reportName: report_name,
-            columns: "SECUCODE,SECURITY_CODE,SECURITY_NAME_ABBR,REPORT_DATE,FISCAL_YEAR," \
-                     "STD_ITEM_CODE,STD_ITEM_NAME,AMOUNT",
-            filter: %((SECUCODE="#{symbol}.HK")(REPORT_DATE>='#{min_date}')),
-            pageNumber: page, pageSize: 5000,
-            sortTypes: -1,
-            sortColumns: "REPORT_DATE",
-            source: "F10", client: "PC"
-          }
-
-          response = http_get(BASE_URL, params: params)
-          batch = extract_data_list(response)
-          break if batch.empty?
-
-          items.concat(batch)
-          total_pages = response.dig("result", "pages").to_i
-          break if total_pages <= page
-
-          # 超过上限仍说还有下一页 → 页数不可信，返回空让调用方按「API 无返回数据」记为失败，
-          # 不把残缺科目数据当完整数据写入
-          if page >= MAX_PERIOD_PAGES
-            Rails.logger.error "[#{self.class}] #{symbol} 报表分页超过上限 #{MAX_PERIOD_PAGES} 页，本次拉取作废"
-            return []
-          end
-
-          page += 1
-        end
-        items
+        params = {
+          reportName: report_name,
+          columns: "SECUCODE,SECURITY_CODE,SECURITY_NAME_ABBR,REPORT_DATE,FISCAL_YEAR," \
+                   "STD_ITEM_CODE,STD_ITEM_NAME,AMOUNT",
+          filter: %((SECUCODE="#{symbol}.HK")(REPORT_DATE>='#{min_date}')),
+          pageNumber: 1, pageSize: 5000,
+          sortTypes: -1, sortColumns: "REPORT_DATE",
+          source: "F10", client: "PC"
+        }
+        complete_result_pages(BASE_URL, params)
       end
 
       # 按 REPORT_DATE 和科目名聚合数据

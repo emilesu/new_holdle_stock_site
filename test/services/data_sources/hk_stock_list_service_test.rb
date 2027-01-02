@@ -73,32 +73,6 @@ class HkStockListServiceTest < ActiveSupport::TestCase
   end
 
   # ====================================================
-  # 测试测试数据生成
-  # ====================================================
-  test "generate_test_data 返回正确格式" do
-    data = DataSources::HkStockListService.send(:generate_test_data, 5)
-    assert_equal 5, data.size
-    data.each do |item|
-      assert item[:symbol].present?
-      assert item[:name].present?
-      assert item[:exchange].present?
-      assert item[:sector].present?
-      assert item[:industry].present?
-    end
-  end
-
-  test "generate_test_data 前两条数据正确" do
-    data = DataSources::HkStockListService.send(:generate_test_data, 2)
-
-    assert_equal "00001.HK", data[0][:symbol]
-    assert_equal "长和", data[0][:name]
-    assert_equal "香港交易所", data[0][:exchange]
-    assert_equal "综合企业", data[0][:sector]
-    assert_equal "00002.HK", data[1][:symbol]
-    assert_equal "中电控股", data[1][:name]
-  end
-
-  # ====================================================
   # 测试 process_stock
   # ====================================================
   test "process_stock 新增港股" do
@@ -387,13 +361,12 @@ class HkStockListServiceTest < ActiveSupport::TestCase
     assert_equal Date.new(1986, 5, 8), stock2.listing_date
   end
 
-  test "call 方法API不可用时使用测试数据" do
+  test "call 方法API不可用时失败且不使用测试数据" do
     DataSources::HkStockListService.http_client = build_timeout_client
-
-    stats = DataSources::HkStockListService.call(size: 5)
-
-    assert_equal 5, stats[:total]
-    assert_equal 5, Stock.where(market: "HK").count
+    assert_raises(DataSources::StockListIntegrity::IncompleteList) do
+      DataSources::HkStockListService.call(size: 5)
+    end
+    assert_equal 0, Stock.where(market: "HK").count
   end
 
   test "call 方法数据去重" do

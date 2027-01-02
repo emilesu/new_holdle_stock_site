@@ -157,10 +157,10 @@ module DataSources
         calls = 0
 
         fetcher.stub(:http_get, ->(*_args, **_kwargs) { calls += 1; response }) do
-          assert_equal [], fetcher.send(:fetch_report_periods, "AAPL.O")
+          assert_nil fetcher.send(:fetch_report_periods, "AAPL.O")
         end
 
-        assert_equal BaseFetcher::MAX_PERIOD_PAGES, calls, "翻页次数应被上限截断"
+        assert_equal 1, calls, "明显超限或缺可信总数时首批即拒绝"
       end
 
       test "UsFetcher: 美股有息负债按多科目汇总，不互相覆盖" do

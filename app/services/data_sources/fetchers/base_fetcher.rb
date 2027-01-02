@@ -151,6 +151,64 @@ module DataSources
         data.is_a?(Array) ? data : []
       end
 
+      # Strict page-chain contract for a single Eastmoney dataset. Distinguish
+      # explicit confirmed empty from failed/incomplete (nil); callers must
+      # never save, clean historical data or choose an alternate source on nil.
+      # Whole repeated pages (not individual valid duplicate financial items)
+      # are rejected. Source count/pages must remain stable across the chain.
+      def complete_result_pages(url, params, allow_unsupported: false, before_page: nil)
+        items = []
+        first_pages = first_count = nil
+        seen = []
+        (1..MAX_PERIOD_PAGES).each do |page|
+          request_params = params.merge(pageNumber: page)
+          before_page&.call
+          response = http_get(url, params: request_params)
+          return nil unless response.is_a?(Hash)
+          # The HK indicator's legacy explicit "unsupported columns" code
+          # permits its documented reduced-column fallback, not HTTP errors.
+          return [] if page == 1 && allow_unsupported && response["success"] == false &&
+                       response["code"].to_s == "9501" && response["result"].nil?
+          return nil if response["success"] == false
+          result = response["result"]
+          if page == 1 && response.key?("result") && result.nil? &&
+             response["success"] == true && response["code"].to_s == "0"
+            return []
+          end
+          return nil unless result.is_a?(Hash) && result["data"].is_a?(Array)
+          batch = result["data"]
+          pages = strict_nonnegative_integer(result["pages"])
+          count = strict_nonnegative_integer(result["count"])
+          if page == 1 && batch.empty?
+            # Explicit empty row list with no conflicting positive count/pages,
+            # unlike a later empty page or malformed transport response.
+            return [] if ([0, 1].include?(pages) || (result["pages"].nil? && count == 0)) &&
+                         (result["count"].nil? || count == 0)
+            return nil
+          end
+          return nil if batch.empty? || pages.nil? || count.nil? || pages < 1 || pages > MAX_PERIOD_PAGES ||
+                        count < 1 || page > pages || batch.size > params.fetch(:pageSize, 5000).to_i
+          # A repeated whole page is still repeated if provider row order changes.
+          signature = batch.tally
+          return nil if seen.include?(signature)
+          first_pages ||= pages
+          first_count ||= count
+          return nil unless pages == first_pages && count == first_count
+          seen << signature
+          items.concat(batch)
+          return nil if items.size > count
+          yield(response, batch, page) if block_given?
+          return items.size == count ? items : nil if page == pages
+        end
+        nil
+      end
+
+      def strict_nonnegative_integer(value)
+        return value if value.is_a?(Integer) && value >= 0
+        return value.to_i if value.is_a?(String) && value.match?(/\A\d+\z/)
+        nil
+      end
+
       # 保留策略：年报不限年限（MAX_YEARS_BACK 为 nil 时全量）+ 季报近 MAX_QUARTERS_BACK 期
       # entries: [{ report_date: Date, period_type: String }, ...]
       # 返回允许入库的期次集合，元素为 [period_type, report_date]

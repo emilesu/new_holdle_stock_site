@@ -263,7 +263,8 @@ module DataSources
           f10_date = parse_notice_date(item["NOTICE_DATE"])
           disclosed = if bj_annual && report_date.month == 12
                         # 年报期次只认公告接口结果；查不到则留空，由消费侧公告兜底接管
-                        notice_map[report_date.year]
+                        date = notice_map[report_date.year]
+                        date if valid_disclosure_chronology?(date, report_date)
                       else
                         f10_date if disclosed_at_valid?(f10_date, report_date, stock)
                       end
@@ -297,8 +298,13 @@ module DataSources
       # 上市晚于窗口起点的次新/新三板转板股票，仅豁免「上市日之前」的披露（招股书/挂牌期合法日期），
       # 上市日之后的日期仍走窗口校验，防止荒谬值借豁免写入；
       # "窗口内的快报日期"拦不住，那类问题由北交所年报公告主源解决
+      def valid_disclosure_chronology?(date, report_date)
+        date.is_a?(Date) && report_date.is_a?(Date) &&
+          date != Date.new(1900, 1, 1) && date > report_date && date <= Date.current
+      end
+
       def disclosed_at_valid?(date, report_date, stock)
-        return false if date.nil?
+        return false unless valid_disclosure_chronology?(date, report_date)
         y = report_date.year
         window = case report_date.month
                  when 12 then (Date.new(y + 1, 1, 1)..Date.new(y + 1, 6, 30))
@@ -307,7 +313,7 @@ module DataSources
                  when 9  then (Date.new(y, 10, 1)..Date.new(y, 11, 30))
                  end
         return true unless window
-        return date <= stock.listing_date if stock.listing_date && stock.listing_date > window.begin
+        return true if stock.listing_date && stock.listing_date > window.begin && date <= stock.listing_date
         window.cover?(date)
       end
 
