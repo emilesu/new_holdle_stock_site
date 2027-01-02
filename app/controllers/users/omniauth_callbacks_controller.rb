@@ -1,6 +1,8 @@
 class Users::OmniauthCallbacksController < Devise::OmniauthCallbacksController
   # 跳过 CSRF 验证（OAuth 回调由外部服务发起，无法携带 CSRF token）
   skip_before_action :verify_authenticity_token, only: [:google_oauth2, :wechat, :wechat_mobile]
+  # 授权回调必须先处理身份与原订单，不能被未完成引导的GET守卫截走。
+  skip_before_action :redirect_to_onboarding_if_needed, only: [:google_oauth2, :wechat, :wechat_mobile, :failure]
 
   def wechat
     process_wechat_oauth(:web)

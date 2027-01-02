@@ -1,6 +1,7 @@
 class SessionsController < Devise::SessionsController
   # 登录页入口带 return_to（导航栏「登录」等）：暂存目标页，登录成功后跳回该页
   before_action :store_return_to_location, only: [:new]
+  skip_before_action :redirect_to_onboarding_if_needed, only: [:oauth_failure]
 
   def oauth_failure
     session.delete(:after_wechat_auth)

@@ -121,7 +121,7 @@ class P1AuthCommercePrivacyTest < ActionDispatch::IntegrationTest
   end
 
   test "微信首次授权返回原268元学员套餐 不自动创建订单" do
-    user=users(:one);user.update!(weixin_unionid:"p1_checkout_union_a",weixin_app_openid:nil,weixin_web_openid:nil)
+    user=users(:one);user.update!(weixin_unionid:"p1_checkout_union_a",weixin_app_openid:nil,weixin_web_openid:nil,onboarded_at:nil)
     sign_in user
     assert_no_difference "Order.count" do
       post orders_path,params:{plan:"student_course"},headers:{"User-Agent"=>"MicroMessenger"}
@@ -170,7 +170,7 @@ class P1AuthCommercePrivacyTest < ActionDispatch::IntegrationTest
   end
 
   test "微信授权取消失败后清理套餐意向 后续普通登录不复活旧订单" do
-    user=users(:one); user.update!(weixin_unionid:"p1_checkout_cancel_union",weixin_app_openid:nil,weixin_web_openid:nil)
+    user=users(:one); user.update!(weixin_unionid:"p1_checkout_cancel_union",weixin_app_openid:nil,weixin_web_openid:nil,onboarded_at:nil)
     sign_in user
     assert_no_difference "Order.count" do
       post orders_path,params:{plan:"student_course"},headers:{"User-Agent"=>"MicroMessenger"}

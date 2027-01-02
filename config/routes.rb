@@ -4,7 +4,9 @@ Rails.application.routes.draw do
   devise_for :users, controllers: { sessions: 'sessions', registrations: 'users/registrations', omniauth_callbacks: 'users/omniauth_callbacks', passwords: 'users/password_resets' }
 
   # OAuth失败跳转路由
-  get '/users/oauth_failure', to: 'sessions#oauth_failure', as: :oauth_failure
+  devise_scope :user do
+    get '/users/oauth_failure', to: 'sessions#oauth_failure', as: :oauth_failure
+  end
 
   # B站数据API回调地址
   match '/oauth/callback', to: 'bilibili/callbacks#create', via: [:get, :post], as: :bilibili_callback
