@@ -1,53 +1,53 @@
-<%# ===== 全站访问统计双埋（仅当对应 ENV 配置了 ID 才输出，本地开发默认不加载） =====
-  - 百度统计：国内主力，UV/PV/来源/UTM campaign 报表
-  - Microsoft Clarity：海外补充 + 热力图/会话录屏，URL 变化自动捕获（Turbo pushState 兼容）
-  - ID 申请：百度统计 tongji.baidu.com；Clarity clarity.microsoft.com
-  - 只埋前台 layout，admin 后台不统计
-  - 已知残余（业界通病，接受）：浏览器 bfcache 前进/后退恢复不触发 turbo:load，该次访问漏报；
-    Clarity 靠 pushState 自动捕获，从前台 Turbo 跳入 /admin 的 URL 无法用同样方式过滤
--%>
+<%# 匿名公开访问统计：只在 public_analytics_request? 已确认的页面加载；不记录账号、支付或敏感查询参数。 %>
 <% baidu_id = ENV["BAIDU_ANALYTICS_SITE_ID"].presence %>
 <% clarity_id = ENV["CLARITY_PROJECT_ID"].presence %>
-
-<% if baidu_id %>
-  <script>
-    // 官方片段保留 var：_hmt 必须挂到 window（let/const 不产生全局绑定，hm.js 会找不到数据队列）
-    var _hmt = _hmt || [];
-    (function() {
-      var hm = document.createElement("script");
-      hm.src = "https://hm.baidu.com/hm.js?<%= j(baidu_id) %>";
-      var s = document.getElementsByTagName("script")[0];
-      s.parentNode.insertBefore(hm, s);
-    })();
-  </script>
-<% end %>
-
-<% if clarity_id %>
-  <script>
+<% if baidu_id || clarity_id %>
+<script>
+(function() {
+  // 只允许明确的公开营销参数；未知参数和任意未知 hash 不交给第三方。
+  const utmKeys = new Set(["utm_source","utm_medium","utm_campaign","utm_content","utm_term"]);
+  const anchors = new Set(["", "#install", "#course-directory", "#pricing", "#top", "#how-to-ask"]);
+  const unconditional = new Set(["/","/ai-assistant","/courses","/join","/plans","/articles","/video","/about","/terms","/privacy","/pyramid","/window-watch"]);
+  const isPublicPath = u => unconditional.has(u.pathname) || /^\/(?:courses|articles|lessons)\/[0-9]+$/.test(u.pathname) || /^\/stocks\/[A-Za-z0-9._-]+$/.test(u.pathname);
+  function safeMarketingURL(u) {
+    if (u.origin !== location.origin || !isPublicPath(u) || !anchors.has(u.hash)) return false;
+    for (const [k,v] of u.searchParams) {
+      if (!utmKeys.has(k) || !/^[A-Za-z0-9._-]{1,80}$/.test(v) || u.searchParams.getAll(k).length !== 1) return false;
+    }
+    return true;
+  }
+  if (!safeMarketingURL(new URL(location.href))) return;
+  // 可能受访问权限限制的详情、所有登录/私有/付款或未知参数路径均硬导航；
+  // 目标页面还有 turbo-visit-control reload 和 context reload 双重保护。
+  document.addEventListener('turbo:before-visit', function(event) {
+    const u = new URL(event.detail.url, location.href);
+    if (u.origin === location.origin && (!safeMarketingURL(u) || !unconditional.has(u.pathname))) {
+      event.preventDefault();
+      location.assign(u.href);
+    }
+  });
+  <% if baidu_id %>
+    window._hmt = window._hmt || [];
+    const hm = document.createElement("script");
+    hm.src = "https://hm.baidu.com/hm.js?<%= j(baidu_id) %>";
+    document.head.appendChild(hm);
+    const pageview = u => u.pathname + (u.searchParams.size ? "?" + u.searchParams.toString() : "");
+    let lastPath = pageview(new URL(location.href));
+    document.addEventListener('turbo:load', function() {
+      const u = new URL(location.href);
+      if (!safeMarketingURL(u)) return;
+      const current = pageview(u);
+      if (current !== lastPath) window._hmt.push(['_trackPageview', current]);
+      lastPath = current;
+    });
+  <% end %>
+  <% if clarity_id %>
     (function(c,l,a,r,i,t,y){
       c[a]=c[a]||function(){(c[a].q=c[a].q||[]).push(arguments)};
       t=l.createElement(r);t.async=1;t.src="https://www.clarity.ms/tag/"+i;
       y=l.getElementsByTagName(r)[0];y.parentNode.insertBefore(t,y);
     })(window, document, "clarity", "script", "<%= j(clarity_id) %>");
-  </script>
-<% end %>
-
-<% if baidu_id %>
-  <script>
-    // Turbo 页面切换不会重新加载 hm.js，首屏之外的访问须手动补报 _trackPageview，
-    // 否则百度统计只记到整页刷新，站内跳转全部丢失。
-    // 两个防护：1) /admin 路径不报（前台点"后台管理"是 Turbo 跳转，监听器仍存活会泄漏后台流量）；
-    //           2) 比较口径用 pathname+search 而非完整 href，hash 锚点跳转不算新页面访问
-    (function() {
-      let lastPath = location.pathname + location.search; // 首次整页加载 hm.js 已自动上报，跳过
-      document.addEventListener('turbo:load', function() {
-        const path = location.pathname + location.search;
-        const isAdmin = path.startsWith('/admin');
-        if (path !== lastPath && !isAdmin) {
-          _hmt.push(['_trackPageview', path]);
-        }
-        lastPath = path; // 后台路径也要更新，保证"前台→后台→回前台"时能正确补报
-      });
-    })();
-  </script>
+  <% end %>
+})();
+</script>
 <% end %>

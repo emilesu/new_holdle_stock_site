@@ -26,15 +26,25 @@
     <script type="application/ld+json"><%= raw json_escape(organization_json_ld.to_json) %></script>
     <%= yield :page_json_ld %>
 
-    <%# 登录态页面禁用 Turbo 快照缓存：防止跨账号/登出后恢复旧快照（admin 按钮泄漏、后退弹回） %>
-    <% if user_signed_in? %>
+    <%# 公共统计脚本与私有页面分属不同文档：跨边界强制整页加载，避免 Turbo 保留录屏脚本与私有快照。 %>
+    <% analytics_public = public_analytics_request? %>
+    <meta name="holdle-analytics-context" content="<%= analytics_public ? 'public' : 'private' %>" data-turbo-track="reload">
+    <% unless analytics_public %>
       <meta name="turbo-cache-control" content="no-cache">
+      <%# 敏感/匿名非白名单页面整页加载；已登录普通页面仍可保持 Turbo 体验，context 变化会整页刷新。 %>
+      <% if sensitive_frontend_page? || !user_signed_in? %>
+        <meta name="turbo-visit-control" content="reload">
+      <% end %>
+      <meta name="referrer" content="no-referrer">
     <% end %>
-    
-    <%= render "shared/analytics" %>
+
+    <%= render "shared/analytics" if analytics_public %>
 
     <%= stylesheet_link_tag "application", "data-turbo-track": "reload" %>
-    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.5.1/dist/chart.umd.min.js"></script>
+    <%# 账号/支付页面不需要行情图表库，杜绝这些页面不必要的外部脚本。 %>
+    <% unless sensitive_frontend_page? %>
+      <script src="https://cdn.jsdelivr.net/npm/chart.js@4.5.1/dist/chart.umd.min.js"></script>
+    <% end %>
     <%= javascript_include_tag "application", "data-turbo-track": "reload" %>
     <script>
       // Turbo 缓存前关闭移动端菜单，防止缓存快照中菜单打开导致状态错乱

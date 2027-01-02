@@ -10,11 +10,24 @@ class Users::OmniauthCallbacksController < Devise::OmniauthCallbacksController
     process_wechat_oauth(:app)
   end
 
+  def failure
+    clear_pending_wechat_order
+    super
+  end
+
   private
+
+  def clear_pending_wechat_order
+    marker = session.delete(:after_wechat_auth)
+    plan = session.delete(:after_wechat_order_plan)
+    user_id = session.delete(:after_wechat_order_user_id)
+    [marker, plan, user_id]
+  end
 
   def process_wechat_oauth(platform)
     auth = request.env["omniauth.auth"]
     unless auth
+      clear_pending_wechat_order
       Rails.logger.error "[OmniAuth WeChat] auth hash is nil"
       redirect_to new_user_session_path, alert: "微信授权失败：未获取到认证信息"
       return
@@ -53,7 +66,7 @@ class Users::OmniauthCallbacksController < Devise::OmniauthCallbacksController
         profile[:avatar] = wx_avatar if wx_avatar.present?
         sync_wechat_profile(user, credentials: credentials, profile: profile, open_id: open_id, platform: platform)
         sign_in user
-        redirect_after_wechat_auth("微信登录成功")
+        redirect_after_wechat_auth("微信登录成功", authenticated_user: user)
         return
       end
     end
@@ -77,7 +90,7 @@ class Users::OmniauthCallbacksController < Devise::OmniauthCallbacksController
       profile[:avatar] = wx_avatar if wx_avatar.present?
       sync_wechat_profile(user, credentials: credentials, profile: profile, open_id: open_id, platform: platform)
       sign_in user
-      redirect_after_wechat_auth("微信登录成功，已同步账号信息")
+      redirect_after_wechat_auth("微信登录成功，已同步账号信息", authenticated_user: user)
       return
     end
 
@@ -120,15 +133,20 @@ class Users::OmniauthCallbacksController < Devise::OmniauthCallbacksController
 
     sign_in user
     Rails.logger.info "[WeChat New] 新建微信账号 id=#{user.id} platform=#{platform} unionid=#{union_id}"
-    redirect_after_wechat_auth("微信注册并登录成功", new_user: true)
+    redirect_after_wechat_auth("微信注册并登录成功", authenticated_user: user, new_user: true)
   end
 
-  def redirect_after_wechat_auth(notice, new_user: false)
+  def redirect_after_wechat_auth(notice, authenticated_user:, new_user: false)
     if session[:after_wechat_auth] == "new_order"
-      session.delete(:after_wechat_auth)
-      # 下单流程中注册的新用户：先完成支付，引导延后（直接视为已完成引导，避免被兜底守卫拦截下单）
-      current_user.update!(onboarded_at: Time.current) if new_user && current_user.onboarded_at.blank?
-      redirect_to new_order_path, notice: "已授权，请重新点击微信支付"
+      _, plan_code, initiating_user_id = clear_pending_wechat_order
+      # 回调必须与发起订单的账号一致，原套餐存在；不要把旧会话或不同账号带到默认398元。
+      # OrdersController 在新的确认页再次严格校验套餐在售及身份。
+      if plan_code.present? && initiating_user_id == authenticated_user.id
+        session[:skip_onboarding_once] = true if authenticated_user.onboarded_at.blank?
+        redirect_to new_order_path(plan: plan_code), notice: "已授权，请确认原套餐后再点击微信支付"
+      else
+        redirect_to plans_path, alert: "授权账号或原套餐信息已变化，请确认登录账号并重新选择套餐"
+      end
     elsif new_user
       # 微信新注册用户：带了来源页（return_to）就回来源页，否则先进注册引导页
       redirect_to stored_location_for(:user) || onboarding_path, notice: notice

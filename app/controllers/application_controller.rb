@@ -18,7 +18,7 @@ class ApplicationController < ActionController::Base
     end
 
     # 当前用户未读的站长回复数（悬浮按钮红点 / 导航栏「我的留言」红圈共用，单请求 memo 避免重复查询）
-    helper_method :unread_messages_count
+    helper_method :unread_messages_count, :safe_return_to_location, :public_analytics_request?, :sensitive_frontend_page?
 
     def unread_messages_count
         return 0 unless user_signed_in?
@@ -61,12 +61,28 @@ class ApplicationController < ActionController::Base
     # 登录/注册后要跳回的页面：入口链接带 return_to（导航栏「登录」等），登录页/注册页渲染时暂存进 session，
     # Devise 默认的 after_sign_in_path_for 会读取（stored_location_for）并跳回，读取后自动清除。
     # 只接受站内路径（url_from 拒绝外域与 // 协议相对地址），并排除登录注册自身，避免跳转循环。
-    RETURN_TO_EXCLUDED_PREFIXES = %w[/users/].freeze
+    # 只新增安装区这一精确允许的账号内目标。其他 /users/ 路径仍拦截，避免登录循环。
+    def safe_return_to_location(location = params[:return_to])
+        raw = Array(location).first
+        return nil unless raw.is_a?(String)
+        trusted = url_from(raw)
+        return nil if trusted.blank?
+        uri = URI.parse(trusted)
+        path = uri.path.to_s
+        decoded = URI::DEFAULT_PARSER.unescape(path)
+        return nil unless decoded.start_with?("/") && !decoded.start_with?("//")
+        return nil if decoded.include?("\\") || decoded.match?(/[[:cntrl:]]/) || decoded.split("/").any? { |p| %w[. ..].include?(p) }
+        if decoded == "/users" || decoded.start_with?("/users/")
+          return nil unless path == "/users/profile" && uri.query.nil? && [nil, "ai-install"].include?(uri.fragment)
+        end
+        [path, uri.query && "?#{uri.query}", uri.fragment && "##{uri.fragment}"].compact.join
+    rescue URI::InvalidURIError, ArgumentError
+        nil
+    end
 
     def store_return_to_location(location = params[:return_to])
-        location = url_from(location)
+        location = safe_return_to_location(location)
         return if location.blank?
-        return if RETURN_TO_EXCLUDED_PREFIXES.any? { |prefix| location.start_with?(prefix) }
 
         store_location_for(:user, location)
         # 未完成引导的新用户：放行本次目的页（引导延后一次），避免刚登录就被守卫拉去引导页
@@ -76,6 +92,23 @@ class ApplicationController < ActionController::Base
     # 所有应用动态响应（含登录态、公网页、会员内容及重定向）默认禁止共享缓存。
     def set_private_cache_headers
         response.headers["Cache-Control"] = "private, no-store"
+        response.headers["Referrer-Policy"] = "no-referrer" unless public_analytics_request?
+    end
+
+    # 仅无登录、明确公开的网站内容页加载第三方访问分析；不采集登录、私有 Key、
+    # 订单、支付回调、未公开课程/文章、带任意非营销参数的 URL。
+    ANALYTICS_PUBLIC_PATH = %r{\A(?:/|/ai-assistant|/courses|/join|/plans|/articles|/video|/about|/terms|/privacy|/pyramid|/window-watch|/(?:courses|articles|lessons)/[0-9]+|/stocks/[A-Za-z0-9._-]+)\z}.freeze
+    ANALYTICS_UTM_KEYS = %w[utm_source utm_medium utm_campaign utm_content utm_term].freeze
+
+    def public_analytics_request?
+        return false if user_signed_in? || !request.get? || !ANALYTICS_PUBLIC_PATH.match?(request.path)
+        request.query_parameters.all? do |key, value|
+            ANALYTICS_UTM_KEYS.include?(key) && value.is_a?(String) && value.match?(/\A[A-Za-z0-9._-]{1,80}\z/)
+        end
+    end
+
+    def sensitive_frontend_page?
+        request.path.match?(%r{\A/(?:users(?:/|$)|orders(?:/|$)|onboarding(?:/|$)|admin(?:/|$)|wechat(?:/|$)|alipay(?:/|$)|paypal(?:/|$))})
     end
 
     # 注册引导兜底：新注册用户（onboarded_at 为空）除引导页外，一律先进引导页
@@ -98,7 +131,7 @@ class ApplicationController < ActionController::Base
         # 标记在此处即被消费，避免跨多次导航残留；此处能走到说明用户尚未完成引导，
         # 顺带补一条免费额度提示，弥补被跳过的引导页告知
         if session.delete(:skip_onboarding_once)
-          flash.now[:notice] = "15 次 AI 投研助手免费体验已到账，可在个人中心查看你的 Key" unless controller_name == "onboardings"
+          flash.now[:notice] = "15 次 AI 投研助手免费体验已到账，可在个人中心复制安装提示词" unless controller_name == "onboardings"
           return
         end
         return if controller_name == "onboardings"

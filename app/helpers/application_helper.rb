@@ -35,13 +35,15 @@ module ApplicationHelper
     # Array(...) 防御：params 值被程序化注入为数组时取首个，避免 Array#to_s 产生垃圾值
     value = Array(params[:return_to]).first.to_s
     30.times do
-      break unless value.start_with?("/users/")
+      break unless value.start_with?("/users/") && !value.start_with?("/users/profile")
       query = value.split("?", 2)[1].to_s
       nested = Array(Rack::Utils.parse_query(query)["return_to"]).last
       break if nested.blank?
       value = nested
     end
-    value.start_with?("/users/") ? nil : value.presence
+    safe_return_to_location(value)
+  rescue ArgumentError
+    nil
   end
 
   # 渲染静态 Markdown 内容（关于页等），渲染后做白名单 sanitize 防 XSS

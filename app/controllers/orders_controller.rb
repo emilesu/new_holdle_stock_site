@@ -1,6 +1,7 @@
 class OrdersController < ApplicationController
   before_action :authenticate_user!
   before_action :redirect_if_already_purchased, only: [:new, :create]
+  before_action :redirect_student_membership_to_upgrade, only: [:new, :create]
   helper_method :wechat_in_app_browser?, :paypal_enabled?
 
   def new
@@ -27,7 +28,10 @@ class OrdersController < ApplicationController
     if payment_method == "wechat_jsapi"
       openid = current_user.weixin_app_openid || current_user.weixin_web_openid
       unless openid
+        # 保存服务端已经验证的套餐与发起账号；授权完成后仅重新显示确认页，不自动付款。
         session[:after_wechat_auth] = "new_order"
+        session[:after_wechat_order_plan] = plan.plan_code
+        session[:after_wechat_order_user_id] = current_user.id
         auth_url = user_wechat_mobile_omniauth_authorize_path
         render html: auto_auth_form(auth_url, label: "正在跳转微信授权..."), layout: false
         return
@@ -132,13 +136,26 @@ class OrdersController < ApplicationController
     request.user_agent.to_s.include?("MicroMessenger") ? "wechat_jsapi" : "wechat_native"
   end
 
-  # 已购身份防重复付费：会员挡全部套餐；学员挡 268 学员档重复购买
-  # （学员重复购 268 履约是 no-op，白花冤枉钱；补差 200 升会员不受影响）
+  # 学员不能通过旧全价入口或直接POST重复支付已购学员部分。
+  # 两种请求都只跳回当前补差套餐的确认页，不创建订单、不静默替换金额。
+  def redirect_student_membership_to_upgrade
+    return unless current_user.is_student? && (params[:plan].blank? || params[:plan] == "member_permanent")
+    upgrade = Plan.active.find_by(plan_code: "member_from_student")
+    if upgrade
+      redirect_to new_order_path(plan: upgrade.plan_code), notice: "你已是课程学员，只需按补差价升级会员"
+    else
+      redirect_to join_path, alert: "学员补差套餐暂不可用，请联系站长，勿重复购买全价会员"
+    end
+  end
+
+  # 已购身份防重复付费：会员挡全部套餐；学员挡学员档重复购买。
   def redirect_if_already_purchased
     if current_user.is_member?
       redirect_to root_path, notice: "你已经是会员了"
     elsif current_user.is_student? && params[:plan].to_s == "student_course"
-      redirect_to root_path, notice: "你已经是课程学员，无需重复购买；如需升级会员可补差价 200 元"
+      upgrade = Plan.active.find_by(plan_code: "member_from_student")
+      tip = upgrade ? "；如需升级会员可补差价 ¥#{format('%g', upgrade.price_yuan)}" : "；如需升级请联系站长"
+      redirect_to root_path, notice: "你已经是课程学员，无需重复购买#{tip}"
     end
   end
 
