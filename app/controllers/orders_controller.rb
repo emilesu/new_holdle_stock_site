@@ -32,6 +32,7 @@ class OrdersController < ApplicationController
         session[:after_wechat_auth] = "new_order"
         session[:after_wechat_order_plan] = plan.plan_code
         session[:after_wechat_order_user_id] = current_user.id
+        session[:after_wechat_order_started_at] = Time.current.to_i
         auth_url = user_wechat_mobile_omniauth_authorize_path
         render html: auto_auth_form(auth_url, label: "正在跳转微信授权..."), layout: false
         return

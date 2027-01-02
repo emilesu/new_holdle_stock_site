@@ -10,18 +10,14 @@ class Users::OmniauthCallbacksController < Devise::OmniauthCallbacksController
     process_wechat_oauth(:app)
   end
 
-  def failure
-    clear_pending_wechat_order
-    super
-  end
-
   private
 
   def clear_pending_wechat_order
     marker = session.delete(:after_wechat_auth)
     plan = session.delete(:after_wechat_order_plan)
     user_id = session.delete(:after_wechat_order_user_id)
-    [marker, plan, user_id]
+    started_at = session.delete(:after_wechat_order_started_at)
+    [marker, plan, user_id, started_at]
   end
 
   def process_wechat_oauth(platform)
@@ -37,6 +33,7 @@ class Users::OmniauthCallbacksController < Devise::OmniauthCallbacksController
     # 标记无论是否用上都必须删除，避免残留 session 劫持后续正常登录
     link_mode = session.delete(:identity_link_provider)
     if %w[wechat wechat_mobile].include?(link_mode) && user_signed_in?
+      clear_pending_wechat_order
       link_wechat_identity(auth, platform)
       return
     end
@@ -126,6 +123,7 @@ class Users::OmniauthCallbacksController < Devise::OmniauthCallbacksController
     user = User.create(create_attrs)
 
     unless user.persisted?
+      clear_pending_wechat_order
       Rails.logger.error "[OmniAuth WeChat] user creation failed: #{user.errors.full_messages}"
       redirect_to new_user_session_path, alert: "微信注册失败：#{user.errors.full_messages.first}"
       return
@@ -138,10 +136,11 @@ class Users::OmniauthCallbacksController < Devise::OmniauthCallbacksController
 
   def redirect_after_wechat_auth(notice, authenticated_user:, new_user: false)
     if session[:after_wechat_auth] == "new_order"
-      _, plan_code, initiating_user_id = clear_pending_wechat_order
+      _, plan_code, initiating_user_id, started_at = clear_pending_wechat_order
       # 回调必须与发起订单的账号一致，原套餐存在；不要把旧会话或不同账号带到默认398元。
       # OrdersController 在新的确认页再次严格校验套餐在售及身份。
-      if plan_code.present? && initiating_user_id == authenticated_user.id
+      fresh = started_at.is_a?(Integer) && (0..10.minutes.to_i).cover?(Time.current.to_i - started_at)
+      if fresh && plan_code.present? && initiating_user_id == authenticated_user.id
         session[:skip_onboarding_once] = true if authenticated_user.onboarded_at.blank?
         redirect_to new_order_path(plan: plan_code), notice: "已授权，请确认原套餐后再点击微信支付"
       else
@@ -236,6 +235,7 @@ class Users::OmniauthCallbacksController < Devise::OmniauthCallbacksController
   public
 
   def google_oauth2
+    clear_pending_wechat_order
     auth = request.env["omniauth.auth"]
     unless auth
       Rails.logger.error "[OmniAuth Google] auth hash is nil"
@@ -302,6 +302,7 @@ class Users::OmniauthCallbacksController < Devise::OmniauthCallbacksController
   end
 
   def failure
+    clear_pending_wechat_order
     strategy_name = request.env["omniauth.error.strategy"]&.name || "unknown"
     error_type = request.env["omniauth.error.type"]
     error_message = request.env["omniauth.error"]&.message

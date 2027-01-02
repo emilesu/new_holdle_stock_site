@@ -108,7 +108,8 @@ class ApplicationController < ActionController::Base
     end
 
     def sensitive_frontend_page?
-        request.path.match?(%r{\A/(?:users(?:/|$)|orders(?:/|$)|onboarding(?:/|$)|admin(?:/|$)|wechat(?:/|$)|alipay(?:/|$)|paypal(?:/|$))})
+        request.path.match?(%r{\A/(?:users|orders|onboarding|admin|wechat|alipay|paypal|messages|oauth)(?:/|$)}) ||
+          request.query_parameters.keys.any? { |key| key.match?(/token|secret|password|api[_-]?key|email|openid|^code$|^state$/i) }
     end
 
     # 注册引导兜底：新注册用户（onboarded_at 为空）除引导页外，一律先进引导页

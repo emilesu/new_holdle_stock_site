@@ -44,6 +44,6 @@ class PagesControllerTest < ActionDispatch::IntegrationTest
     assert_response :success
     assert_match "永久会员", response.body
     assert_match "开通会员 · AI投研助手长期使用", response.body
-    assert_match "当前账号", response.body
+    assert_match "当前身份", response.body
   end
 end

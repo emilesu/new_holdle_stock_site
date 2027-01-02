@@ -6,6 +6,7 @@ class SessionsController < Devise::SessionsController
     session.delete(:after_wechat_auth)
     session.delete(:after_wechat_order_plan)
     session.delete(:after_wechat_order_user_id)
+    session.delete(:after_wechat_order_started_at)
     redirect_to new_user_session_path, alert: '第三方登录授权中断，请重新登录'
   end
 end

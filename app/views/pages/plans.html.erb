@@ -22,7 +22,7 @@
       <% key = current_user.api_keys.active.first %>
       <div class="max-w-xl mx-auto">
         <div class="hl-callout">
-          当前账号：<span class="text-ink font-medium"><%= key.plan_name %></span> ·
+          当前身份：<span class="text-ink font-medium"><%= current_user.is_member? ? "会员" : (current_user.is_student? ? "课程学员" : "访客") %></span> · AI 助手：
           <% if key.quota_remaining.nil? %>
             <span class="text-profit font-medium">长期使用</span>
           <% else %>

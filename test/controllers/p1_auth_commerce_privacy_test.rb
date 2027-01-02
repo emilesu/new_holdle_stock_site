@@ -29,6 +29,7 @@ class P1AuthCommercePrivacyTest < ActionDispatch::IntegrationTest
     get ai_assistant_path(reset_password_token: "synthetic-secret-token")
     assert_response :success
     assert_no_external_tracking
+    refute_includes response.body, "cdn.jsdelivr.net/npm/chart.js"
     assert_equal "no-referrer", response.headers["Referrer-Policy"]
     assert_select 'meta[name="turbo-visit-control"][content="reload"]'
   end
@@ -166,6 +167,22 @@ class P1AuthCommercePrivacyTest < ActionDispatch::IntegrationTest
       assert_redirected_to plans_path
     end
     assert_includes flash[:alert],"确认登录账号"
+  end
+
+  test "微信授权取消失败后清理套餐意向 后续普通登录不复活旧订单" do
+    user=users(:one); user.update!(weixin_unionid:"p1_checkout_cancel_union",weixin_app_openid:nil,weixin_web_openid:nil)
+    sign_in user
+    assert_no_difference "Order.count" do
+      post orders_path,params:{plan:"student_course"},headers:{"User-Agent"=>"MicroMessenger"}
+      assert_response :success
+      get "/users/auth/failure"
+      assert_redirected_to new_user_session_path
+      assert_includes flash[:alert], "授权失败"
+      OmniAuth.config.test_mode=true
+      OmniAuth.config.mock_auth[:wechat_mobile]=wechat_auth("p1_checkout_cancel_union","p1_checkout_cancel_open")
+      get user_wechat_mobile_omniauth_callback_path
+      assert_redirected_to root_path
+    end
   end
 
   private
