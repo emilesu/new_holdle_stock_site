@@ -748,7 +748,7 @@ ActiveRecord::Schema[7.1].define(version: 2027_01_02_094000) do
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
     t.index ["user_id"], name: "index_video_registrations_on_user_id", unique: true
-    t.check_constraint "source IS NULL AND medium IS NULL AND campaign IS NULL AND captured_at IS NULL OR source IS NOT NULL AND medium IS NOT NULL AND campaign IS NOT NULL AND captured_at IS NOT NULL AND ((source::text = ANY (ARRAY['bilibili'::character varying::text, 'youtube'::character varying::text])) AND medium::text = 'video'::text OR source::text = 'wechat'::text AND medium::text = 'article'::text) AND (campaign::text = 'ai_research_system'::text OR campaign::text ~ '^investment_lab_[0-9]{2,3}$'::text)", name: "video_registrations_valid_tag"
+    t.check_constraint "source IS NULL AND medium IS NULL AND campaign IS NULL AND captured_at IS NULL OR source IS NOT NULL AND medium IS NOT NULL AND campaign IS NOT NULL AND captured_at IS NOT NULL AND ((source::text = ANY (ARRAY['bilibili'::character varying, 'youtube'::character varying]::text[])) AND medium::text = 'video'::text OR source::text = 'wechat'::text AND medium::text = 'article'::text) AND (campaign::text = 'ai_research_system'::text OR campaign::text ~ '^investment_lab_[0-9]{2,3}$'::text)", name: "video_registrations_valid_tag"
   end
 
   create_table "videos", comment: "视频展示", force: :cascade do |t|
