@@ -27,7 +27,7 @@ class Users::ProfilesControllerTest < ActionDispatch::IntegrationTest
     get users_profile_path
 
     assert_response :success
-    assert_select "span[data-copy-target='source']", text: /hl_testkey12345678/
+    assert_select "#ai-install [data-ai-technical-key] details:not([open]) textarea[data-copy-target='source']", text: /hl_testkey12345678/
   end
 
   test "普通用户可见 Key、复制按钮与安装提示词（v1.39.0 起对所有用户开放）" do
@@ -39,7 +39,7 @@ class Users::ProfilesControllerTest < ActionDispatch::IntegrationTest
 
     assert_response :success
     assert_select "button", text: "复制 Key"
-    assert_select "button", text: "复制提示词"
+    assert_select "button", text: "复制安装提示词"
     assert_select "textarea", /hl_testkey12345678/
     assert_select "textarea", %r{https://ai\.holdle\.com/mcp}
   end
@@ -53,8 +53,10 @@ class Users::ProfilesControllerTest < ActionDispatch::IntegrationTest
     get users_profile_path
 
     assert_response :success
-    assert_select "button", text: "复制 Key"
-    assert_select "button", text: "复制提示词", count: 0
+    assert_select "button", text: "复制 Key", count: 0
+    assert_select "button", text: "复制安装提示词", count: 0
+    assert_select "[data-ai-key-state=disabled]", text: /已停用/
+    refute_includes response.body, "hl_testkey12345678"
   end
 
   test "管理员可见安装提示词，提示词包含 Key 与新地址" do
@@ -65,7 +67,7 @@ class Users::ProfilesControllerTest < ActionDispatch::IntegrationTest
     get users_profile_path
 
     assert_response :success
-    assert_select "button", text: "复制提示词"
+    assert_select "button", text: "复制安装提示词"
     assert_select "textarea", /hl_testkey12345678/
     assert_select "textarea", %r{https://ai\.holdle\.com/mcp}
     # v1.2 使用规则段（MCP 强制路由 + round_id 计费说明）

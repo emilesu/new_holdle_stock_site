@@ -23,7 +23,7 @@
             15 次免费体验已到账，剩余 <%= @api_key.quota_remaining %> 次
           <% end %>
         <% else %>
-          15 次免费体验已到账，可在个人中心查看你的 Key
+          你的账号已创建；若个人中心暂无可用 Key，请先查看提示或联系站长。
         <% end %>
       </p>
     </div>
@@ -43,9 +43,9 @@
         <span class="text-hl-11 text-muted-5 tracking-wide-2 font-medium mb-4">OPTION 1</span>
         <h2 class="text-hl-16 font-semibold text-ink mb-4">配置 AI 投研助手</h2>
         <ul class="space-y-3 mb-7 flex-1 text-hl-13 text-muted">
-          <li class="relative pl-4 list-dot">15 次免费体验已自动到账</li>
-          <li class="relative pl-4 list-dot">去个人中心复制你的安装提示词（已含专属 Key）</li>
-          <li class="relative pl-4 list-dot">粘贴至兼容 AI 客户端（如 Codex）并发送，安装后开始提问</li>
+          <li class="relative pl-4 list-dot">安装检查不扣次数，安装后由你主动提问</li>
+          <li class="relative pl-4 list-dot">在个人中心查看可用 Key，复制安装提示词</li>
+          <li class="relative pl-4 list-dot">粘贴至支持 MCP 的电脑端 AI 客户端（如 Codex），确认安装后再开始提问</li>
         </ul>
         <%= button_to "去配置 AI 投研助手", onboarding_complete_path, method: :post,
               params: @preview ? { target: "profile", preview: "1" } : { target: "profile" },

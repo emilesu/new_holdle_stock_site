@@ -3,11 +3,11 @@
 
 <%# 安装 5 步数据（截图 URL 来自 AiAssistantHelper 配置，未填则显示占位） %>
 <% install_steps = [
-  { title: "进入个人中心的 AI 安装区", desc: "登录 holdle.com，进入个人中心的 AI 投研助手安装区" },
-  { title: "复制「安装提示词」", desc: "页面已把你的专属 Key 自动嵌入，一键复制，不用手动填" },
-  { title: "粘贴给 AI，发送安装", desc: "打开你常用的 AI 工具（codex/Claude/WorkBuddy等），粘贴发送；AI 自动完成 MCP 配置 + 数据脚本安装" },
-  { title: "输入问题，开始使用", desc: "例如「按照HOLDLE的方法？帮我分析一下贵州茅台最近表现。」" },
-  { title: "AI 生成回答", desc: "基于 HOLDLE 方法论回答，做学习陪练，分析参谋，不荐股不预测" }
+  { title: "找到个人中心的 AI 安装区", desc: "登录 holdle.com，进入个人中心，顶部即可找到 AI 投研助手安装区。没有可用 Key 时先解决账号提示。" },
+  { title: "复制「安装提示词」", desc: "可用 Key 具有完整明文时，直接一键复制安装提示词；复制失败时展开提示词手动复制。不要将 Key 分享给他人。" },
+  { title: "在兼容客户端安装", desc: "打开支持 MCP 的电脑端 AI 客户端（如 Codex），粘贴指令并发送。按客户端支持的方式安全配置，安装官方数据助手完整文件；完成检查前不实际提问。" },
+  { title: "主动提交第一个学习问题", desc: "安装检查不扣次。完成后，可复制个人中心的学习示例并亲自提交：" + first_holdle_learning_question },
+  { title: "AI 生成回答", desc: "主动提交的问题按现行问答回合计次；AI 基于 HOLDLE 方法论解释问题、辅助学习，不荐股、不预测或承诺收益。" }
 ] %>
 
 <%# ========== Section 1 · Hero（左右两栏） ========== %>
@@ -79,11 +79,12 @@
     <div class="text-center max-w-2xl mx-auto mb-10">
       <span class="label-en">INSTALLATION</span>
       <h2 class="text-hl-22 font-semibold text-ink mb-3">安装方法</h2>
-      <p class="text-hl-14 text-muted-3 mb-3">复制个人中心的安装提示词，发送给支持 MCP 且能安装配套脚本的 AI 客户端（如 Codex、Trae、Claude Desktop、WorkBuddy、DeepSeek Harness）。</p>
+      <p class="text-hl-14 text-muted-3 mb-3">复制个人中心的安装提示词，发送给支持 MCP 且能安装配套脚本的电脑端 AI 客户端（如 Codex、Trae、Claude Desktop、WorkBuddy、DeepSeek Harness）。</p>
       <% unless user_signed_in? %>
         <p class="text-hl-14 text-muted mb-3">注册即可领取 15 次免费体验，再按下面步骤安装。</p>
       <% end %>
       <%= link_to ai_install_cta_label, ai_install_destination_path, class: "hl-btn hl-btn-primary" %>
+      <p class="text-hl-12 text-muted-4 mt-4">下方为既有安装操作截图，实际界面与按钮位置以当前个人中心及客户端为准。安装检查不扣次数，确认安装后再主动提交问题。</p>
     </div>
 
     <div data-controller="carousel" class="relative">
