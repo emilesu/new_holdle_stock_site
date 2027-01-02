@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="920" height="397" viewBox="0 0 920 397" font-family="PingFang SC, Microsoft YaHei, sans-serif"><title>甲乙两家公司的ROE比较 · 教学假设</title><rect width="100%" height="100%" fill="#fff"/>
+<text x="22.00" y="34.00"  text-anchor="start" fill="#263037" font-size="23" font-weight="600">净资产收益率（ROE）</text>
+<text x="895.00" y="34.00"  text-anchor="end" fill="#586772" font-size="18" font-weight="400">假设的两家公司  ·  非实际财报</text>
+<line x1="64.00" y1="334.00" x2="895.00" y2="334.00" stroke="#9aa7ab" stroke-width="1.15" stroke-dasharray="none"/>
+<text x="55.00" y="340.00"  text-anchor="end" fill="#586772" font-size="17" font-weight="400">0</text>
+<line x1="64.00" y1="267.00" x2="895.00" y2="267.00" stroke="#e2e8e9" stroke-width="1.15" stroke-dasharray="none"/>
+<text x="55.00" y="273.00"  text-anchor="end" fill="#586772" font-size="17" font-weight="400">10</text>
+<line x1="64.00" y1="200.00" x2="895.00" y2="200.00" stroke="#e2e8e9" stroke-width="1.15" stroke-dasharray="none"/>
+<text x="55.00" y="206.00"  text-anchor="end" fill="#586772" font-size="17" font-weight="400">20</text>
+<line x1="64.00" y1="133.00" x2="895.00" y2="133.00" stroke="#e2e8e9" stroke-width="1.15" stroke-dasharray="none"/>
+<text x="55.00" y="139.00"  text-anchor="end" fill="#586772" font-size="17" font-weight="400">30</text>
+<line x1="64.00" y1="66.00" x2="895.00" y2="66.00" stroke="#e2e8e9" stroke-width="1.15" stroke-dasharray="none"/>
+<text x="55.00" y="72.00"  text-anchor="end" fill="#586772" font-size="17" font-weight="400">40</text>
+<text x="110.00" y="370.00"  text-anchor="middle" fill="#586772" font-size="21" font-weight="400">第一年</text>
+<text x="278.00" y="370.00"  text-anchor="middle" fill="#586772" font-size="21" font-weight="400">第二年</text>
+<text x="446.00" y="370.00"  text-anchor="middle" fill="#586772" font-size="21" font-weight="400">第三年</text>
+<text x="614.00" y="370.00"  text-anchor="middle" fill="#586772" font-size="21" font-weight="400">第四年</text>
+<text x="782.00" y="370.00"  text-anchor="middle" fill="#586772" font-size="21" font-weight="400">第五年</text>
+<polyline points="110.00,280.40 278.00,267.00 446.00,253.60 614.00,240.20 782.00,226.80" stroke="#189cdd" stroke-linejoin="round" stroke-linecap="round" fill="none" stroke-width="3.5" stroke-dasharray="none"/>
+<circle cx="110.00" cy="280.40" r="5" stroke="#189cdd" stroke-width="3" fill="white"/>
+<text x="110.00" y="312.40" stroke="white" stroke-width="4" stroke-linejoin="round" paint-order="stroke" text-anchor="middle" fill="#263037" font-size="23" font-weight="500">8%</text>
+<circle cx="278.00" cy="267.00" r="5" stroke="#189cdd" stroke-width="3" fill="white"/>
+<text x="278.00" y="299.00" stroke="white" stroke-width="4" stroke-linejoin="round" paint-order="stroke" text-anchor="middle" fill="#263037" font-size="23" font-weight="500">10%</text>
+<circle cx="446.00" cy="253.60" r="5" stroke="#189cdd" stroke-width="3" fill="white"/>
+<text x="446.00" y="285.60" stroke="white" stroke-width="4" stroke-linejoin="round" paint-order="stroke" text-anchor="middle" fill="#263037" font-size="23" font-weight="500">12%</text>
+<circle cx="614.00" cy="240.20" r="5" stroke="#189cdd" stroke-width="3" fill="white"/>
+<text x="614.00" y="272.20" stroke="white" stroke-width="4" stroke-linejoin="round" paint-order="stroke" text-anchor="middle" fill="#263037" font-size="23" font-weight="500">14%</text>
+<circle cx="782.00" cy="226.80" r="5" stroke="#189cdd" stroke-width="3" fill="white"/>
+<text x="782.00" y="258.80" stroke="white" stroke-width="4" stroke-linejoin="round" paint-order="stroke" text-anchor="middle" fill="#263037" font-size="23" font-weight="500">16%</text>
+<text x="834.00" y="234.80"  text-anchor="middle" fill="#189cdd" font-size="26" font-weight="600">甲</text>
+<polyline points="110.00,99.50 278.00,126.30 446.00,146.40 614.00,173.20 782.00,193.30" stroke="#f68721" stroke-linejoin="round" stroke-linecap="round" fill="none" stroke-width="3.5" stroke-dasharray="none"/>
+<circle cx="110.00" cy="99.50" r="5" stroke="#f68721" stroke-width="3" fill="white"/>
+<text x="110.00" y="84.50" stroke="white" stroke-width="4" stroke-linejoin="round" paint-order="stroke" text-anchor="middle" fill="#263037" font-size="23" font-weight="500">35%</text>
+<circle cx="278.00" cy="126.30" r="5" stroke="#f68721" stroke-width="3" fill="white"/>
+<text x="278.00" y="111.30" stroke="white" stroke-width="4" stroke-linejoin="round" paint-order="stroke" text-anchor="middle" fill="#263037" font-size="23" font-weight="500">31%</text>
+<circle cx="446.00" cy="146.40" r="5" stroke="#f68721" stroke-width="3" fill="white"/>
+<text x="446.00" y="131.40" stroke="white" stroke-width="4" stroke-linejoin="round" paint-order="stroke" text-anchor="middle" fill="#263037" font-size="23" font-weight="500">28%</text>
+<circle cx="614.00" cy="173.20" r="5" stroke="#f68721" stroke-width="3" fill="white"/>
+<text x="614.00" y="158.20" stroke="white" stroke-width="4" stroke-linejoin="round" paint-order="stroke" text-anchor="middle" fill="#263037" font-size="23" font-weight="500">24%</text>
+<circle cx="782.00" cy="193.30" r="5" stroke="#f68721" stroke-width="3" fill="white"/>
+<text x="782.00" y="178.30" stroke="white" stroke-width="4" stroke-linejoin="round" paint-order="stroke" text-anchor="middle" fill="#263037" font-size="23" font-weight="500">21%</text>
+<text x="834.00" y="201.30"  text-anchor="middle" fill="#f68721" font-size="26" font-weight="600">乙</text>
+</svg>

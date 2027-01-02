@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="920" height="363" viewBox="0 0 920 363" font-family="PingFang SC, Microsoft YaHei, sans-serif"><title>三阶止损按原计划入场价计算，示意</title><rect width="100%" height="100%" fill="#fff"/>
+<text x="22.00" y="34.00"  text-anchor="start" fill="#263037" font-size="23" font-weight="600">三阶止损    计划入场价 100 元</text>
+<text x="895.00" y="34.00"  text-anchor="end" fill="#586772" font-size="18" font-weight="400">示意图  ·  非真实行情</text>
+<line x1="64.00" y1="291.96" x2="895.00" y2="291.96" stroke="#e2e8e9" stroke-width="1.15" stroke-dasharray="none"/>
+<text x="55.00" y="297.96"  text-anchor="end" fill="#586772" font-size="17" font-weight="400">80</text>
+<line x1="64.00" y1="255.66" x2="895.00" y2="255.66" stroke="#e2e8e9" stroke-width="1.15" stroke-dasharray="none"/>
+<text x="55.00" y="261.66"  text-anchor="end" fill="#586772" font-size="17" font-weight="400">90</text>
+<line x1="64.00" y1="219.36" x2="895.00" y2="219.36" stroke="#e2e8e9" stroke-width="1.15" stroke-dasharray="none"/>
+<text x="55.00" y="225.36"  text-anchor="end" fill="#586772" font-size="17" font-weight="400">100</text>
+<line x1="64.00" y1="146.75" x2="895.00" y2="146.75" stroke="#e2e8e9" stroke-width="1.15" stroke-dasharray="none"/>
+<text x="55.00" y="152.75"  text-anchor="end" fill="#586772" font-size="17" font-weight="400">120</text>
+<line x1="64.00" y1="110.45" x2="895.00" y2="110.45" stroke="#e2e8e9" stroke-width="1.15" stroke-dasharray="none"/>
+<text x="55.00" y="116.45"  text-anchor="end" fill="#586772" font-size="17" font-weight="400">130</text>
+<polyline points="76.00,219.36 152.00,186.68 202.00,197.58 289.00,146.75 341.00,128.60 462.00,201.21 515.00,168.53 597.00,110.45 698.00,77.78 831.00,132.23" stroke="#f68721" stroke-linejoin="round" stroke-linecap="round" fill="none" stroke-width="3.4" stroke-dasharray="none"/>
+<line x1="76.00" y1="291.96" x2="321.00" y2="291.96" stroke="#159247" stroke-width="3" stroke-dasharray="none"/>
+<text x="198.50" y="320.96" stroke="white" stroke-width="5" stroke-linejoin="round" paint-order="stroke" text-anchor="middle" fill="#159247" font-size="22" font-weight="600">80 元</text>
+<line x1="321.00" y1="255.66" x2="631.00" y2="255.66" stroke="#159247" stroke-width="3" stroke-dasharray="none"/>
+<text x="476.00" y="284.66" stroke="white" stroke-width="5" stroke-linejoin="round" paint-order="stroke" text-anchor="middle" fill="#159247" font-size="22" font-weight="600">90 元</text>
+<line x1="321.00" y1="291.96" x2="321.00" y2="255.66" stroke="#159247" stroke-width="2" stroke-dasharray="4 5"/>
+<line x1="631.00" y1="219.36" x2="885.00" y2="219.36" stroke="#159247" stroke-width="3" stroke-dasharray="none"/>
+<text x="758.00" y="248.36" stroke="white" stroke-width="5" stroke-linejoin="round" paint-order="stroke" text-anchor="middle" fill="#159247" font-size="22" font-weight="600">100 元</text>
+<line x1="631.00" y1="255.66" x2="631.00" y2="219.36" stroke="#159247" stroke-width="2" stroke-dasharray="4 5"/>
+<circle cx="289.00" cy="146.75" r="4" stroke="#f68721" stroke-width="2" fill="white"/>
+<text x="289.00" y="131.75" stroke="white" stroke-width="4" stroke-linejoin="round" paint-order="stroke" text-anchor="middle" fill="#263037" font-size="21" font-weight="500">120元</text>
+<circle cx="597.00" cy="110.45" r="4" stroke="#f68721" stroke-width="2" fill="white"/>
+<text x="597.00" y="95.45" stroke="white" stroke-width="4" stroke-linejoin="round" paint-order="stroke" text-anchor="middle" fill="#263037" font-size="21" font-weight="500">130元</text>
+<circle cx="462.00" cy="201.21" r="4" stroke="#f68721" stroke-width="2" fill="white"/>
+<text x="462.00" y="186.21" stroke="white" stroke-width="4" stroke-linejoin="round" paint-order="stroke" text-anchor="middle" fill="#263037" font-size="21" font-weight="500">105元</text>
+<text x="73.00" y="204.36"  text-anchor="start" fill="#263037" font-size="20" font-weight="400">入场</text>
+</svg>

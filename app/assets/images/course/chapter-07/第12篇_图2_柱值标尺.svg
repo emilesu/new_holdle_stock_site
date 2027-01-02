@@ -28,15 +28,15 @@
   <!-- 琥珀段文字：存疑区 -->
   <text x="290" y="108" text-anchor="middle" font-size="14" font-weight="700" fill="#6b4a00">0 &lt; 柱÷慢线 &lt; 0.03</text>
   <text x="290" y="134" text-anchor="middle" font-size="13" fill="#6b4a00">红了但不够高</text>
-  <text x="290" y="158" text-anchor="middle" font-size="12.5" fill="#6b4a00">月K开窗事件归绿</text>
+  <text x="290" y="158" text-anchor="middle" font-size="12.5" fill="#6b4a00">按绿柱算 · 不给开窗</text>
 
   <!-- 红段文字：可靠区 -->
   <text x="590" y="108" text-anchor="middle" font-size="15" font-weight="700" fill="#ffffff">柱÷慢线 ≥ 0.03（3%）</text>
   <text x="590" y="134" text-anchor="middle" font-size="13" fill="#ffffff">相对慢线长出足够一截 · 方向可靠</text>
-  <text x="590" y="158" text-anchor="middle" font-size="12" fill="#ffe6e3">再核对全部开窗条件</text>
+  <text x="590" y="158" text-anchor="middle" font-size="12" fill="#ffe6e3">正常判定绿转红 / 矮转高</text>
 
   <!-- 底部说明 -->
   <text x="430" y="228" text-anchor="middle" font-size="11.5" fill="#8a8f98">区间用色只表示判定档位，不代表涨跌；横条为示意，实际上不封顶</text>
-  <text x="430" y="258" text-anchor="middle" font-size="12.5" fill="#5a6b82">仅示意正柱、DEA&gt;0；慢线近0时不可判</text>
-  <text x="430" y="294" text-anchor="middle" font-size="12.5" font-weight="700" fill="#1f2329">比例仅说明红柱可信度；柱≤DEA等开窗条件仍须满足</text>
+  <text x="430" y="258" text-anchor="middle" font-size="12.5" fill="#5a6b82">这条线只卡一种情况：柱子红了，但相对慢线还没长出3%</text>
+  <text x="430" y="294" text-anchor="middle" font-size="12.5" font-weight="700" fill="#1f2329">柱子贴在0轴上，颜色是软件说了算；离0轴够远，颜色才是市场说了算</text>
 </svg>

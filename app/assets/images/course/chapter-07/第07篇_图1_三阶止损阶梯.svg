@@ -1,7 +1,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 860 560" font-family="'PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif">
   <!-- 标题 -->
   <text x="430" y="28" text-anchor="middle" font-size="19" font-weight="700" fill="#1f2329">三阶止损：防线只上抬，不下降</text>
-  <text x="430" y="48" text-anchor="middle" font-size="12.5" fill="#8a8f98">计划入场价100元：-20% → -10% → 入场价。基础实验按参考价。示意 · 非真实数据</text>
+  <text x="430" y="48" text-anchor="middle" font-size="12.5" fill="#8a8f98">买入价100元：-20% → -10% → 保本。触发后防线单向抬升，不回调。示意 · 非真实数据</text>
 
   <!-- 图表区 -->
   <!-- 入场价虚线 -->
@@ -23,7 +23,7 @@
   <!-- 阶梯线端数值标签（贴各段上方，右侧标签列清场） -->
   <text x="220" y="358" text-anchor="middle" font-size="11" fill="#d9382e">80（-20%）</text>
   <text x="430" y="325" text-anchor="middle" font-size="11" fill="#d9382e">90（-10%）</text>
-  <text x="570" y="292" text-anchor="middle" font-size="11" fill="#d9382e" font-weight="700">100（入场价）</text>
+  <text x="570" y="292" text-anchor="middle" font-size="11" fill="#d9382e" font-weight="700">100（保本）</text>
 
   <!-- 买入标注 -->
   <text x="100" y="295" text-anchor="end" font-size="11" fill="#1f2329" font-weight="700">买入 100元</text>
@@ -41,14 +41,14 @@
   <!-- 触发一标注 -->
   <polyline points="340,241.82 360,160 420,160" fill="none" stroke="#d9382e" stroke-width="1"/>
   <circle cx="420" cy="160" r="2" fill="#d9382e"/>
-  <text x="425" y="155" font-size="11.5" fill="#d9382e" font-weight="700">涨至120</text>
+  <text x="425" y="155" font-size="11.5" fill="#d9382e" font-weight="700">涨超120</text>
   <text x="425" y="170" font-size="10.5" fill="#5a6b82">止损提到90（-10%）</text>
 
   <!-- 触发二标注 -->
   <polyline points="520,205.68 540,115 560,115" fill="none" stroke="#d9382e" stroke-width="1"/>
   <circle cx="560" cy="115" r="2" fill="#d9382e"/>
-  <text x="565" y="110" font-size="11.5" fill="#d9382e" font-weight="700">涨至130</text>
-  <text x="565" y="125" font-size="10.5" fill="#5a6b82">止损提到100（入场价）</text>
+  <text x="565" y="110" font-size="11.5" fill="#d9382e" font-weight="700">涨超130</text>
+  <text x="565" y="125" font-size="10.5" fill="#5a6b82">止损提到100（保本）</text>
 
   <!-- 末尾说明：跌回105 止损仍停在100 -->
   <polyline points="700,291.36 735,370 755,370" fill="none" stroke="#5a6b82" stroke-width="1"/>
@@ -61,5 +61,5 @@
   <text x="430" y="498" text-anchor="middle" font-size="13" font-weight="700" fill="#d9382e">止损线锚定入场价，不是最高价；防线一旦抬上去，就不再降下来</text>
 
   <!-- 金句 -->
-  <text x="430" y="536" text-anchor="middle" font-size="13.5" font-weight="700" fill="#1f2329">计划防线单向抬升；跳空、跌停、费用可能使实际亏损更大</text>
+  <text x="430" y="536" text-anchor="middle" font-size="13.5" font-weight="700" fill="#1f2329">三档防线都锚着入场价，涨得越多，最坏结果越小</text>
 </svg>
